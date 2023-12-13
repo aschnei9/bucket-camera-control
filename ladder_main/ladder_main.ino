@@ -110,6 +110,17 @@ void loop() {
   // delay(10);
 }
 
+
+// Start lights or stop lights
+// arguments lonoff bool
+// Const IP, PORT
+// Channel number
+// String can be tricky how to decode encode
+void turn_on_off_lights()
+{
+  //
+};   
+
 //code for switching between states
 void updateStateMachine() {
   bool beam1Broken = digitalRead(beam1PinVoltage);  // read state of beam #1
@@ -117,6 +128,8 @@ void updateStateMachine() {
   bool beam3Broken = digitalRead(beam3PinVoltage);  // read state of beam #3
   switch (state) {
     case State::IDLE:
+        // Start lights or stop lights
+      turn_on_off_lights();   
       digitalWrite(32, HIGH);
       digitalWrite(33, LOW);
       digitalWrite(34, LOW);
@@ -142,6 +155,8 @@ void updateStateMachine() {
       break;
 
     case State::SHORT:
+      // Start lights or stop lights
+      turn_on_off_lights();   
       numPulses = 5;
       digitalWrite(32, LOW);
       digitalWrite(33, HIGH);
@@ -172,6 +187,8 @@ void updateStateMachine() {
       break;
 
     case State::LONG:
+      // Start lights or stop lights
+      turn_on_off_lights();    
       digitalWrite(32, LOW);
       digitalWrite(33, LOW);
       digitalWrite(34, HIGH);

@@ -5,7 +5,7 @@
 
 // CONSTANTS
 const byte mac[] = {0x2C, 0xF7, 0xF1, 0x1F, 0xE9, 0xB3};
-byte serverAddress[] = {, , ,};
+byte serverAddress[] = { , , , };
 unsigned int PORT = ;
 
 // Declare upfront IP and port

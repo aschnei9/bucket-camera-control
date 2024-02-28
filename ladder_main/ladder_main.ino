@@ -139,7 +139,7 @@ void updateStateMachine() {
       digitalWrite(33, HIGH);
       digitalWrite(34, LOW);
       // If the timestamp becomes greater than time 1, return to idle
-      if (currentMillis - previousMillis >= minimumBlinkInterval) {
+      if (currentMillis - previousMillis >= minimumBlinkInterval && ladderON == 0) {
         state = State::IDLE;
       }
 
@@ -184,6 +184,12 @@ void updateStateMachine() {
         delay(1000);
         state = State::IDLE;
       }
+
+      if (ladderON == 0) {
+        beamFirst = 0;
+        delay(1000);
+        state = State::IDLE;
+      } 
       break;
   }
 }

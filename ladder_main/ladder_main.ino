@@ -22,10 +22,9 @@ uint16_t currtouched = 0; // variable for the capacitive touch sensor that is cu
 int photocellPin = 8;     // Photocell analogue input on arduino, in this case using analog in 8
 int photocellReading;     // Analog reading from resistor divider (arbitrary units)
 int minimumBlinkInterval = 5000;   // minimum interval at which to blink (milliseconds)
-int maximumBlinkInterval = 10000;  // maximum interval at which to blink if the center beam is hit
 int beamFirst = 0;                 // declare a variable that will track the first beam that is broken
 const int rungNumber = 10;         // Number of rungs on the ladder
-const int arrayLength = 50;        // Number of cycles that the array is able to store
+const int arrayLength = 500;        // Number of cycles that the array is able to store
 int touchCountArray[arrayLength];  // creating array to store touch readings, initialized to all zeros
 int currentIndex = 0;              // Index for the current reading stored in array
 bool lightsOn = false;             // variable to indicate if the ambient room lights are on
@@ -225,8 +224,6 @@ void capacitive_touch() {
     if (currtouched & (1 << i)) {
       touchArray[i] = 1;
     }
-    Serial.print(touchArray[i]);
-    Serial.print(", ");
   }
   Serial.println();
   memset(touchArray, 0, rungNumber);

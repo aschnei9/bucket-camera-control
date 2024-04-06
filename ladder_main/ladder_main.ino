@@ -28,7 +28,7 @@ const int arrayLength = 500;        // Number of cycles that the array is able t
 int touchCountArray[arrayLength];  // creating array to store touch readings, initialized to all zeros
 int currentIndex = 0;              // Index for the current reading stored in array
 bool lightsOn = false;             // variable to indicate if the ambient room lights are on
-bool ladderON = false;             // if mouse is on the ladder
+bool ladderOn = false;             // if mouse is on the ladder
 unsigned long currentMillis = 0;   //timestamp variable, will be a counter
 unsigned long previousMillis = 0;
 bool lightOutput = LOW;   // Declare your output variabe
@@ -74,7 +74,7 @@ void setup() {
   pinMode(29, OUTPUT);  //8
   pinMode(30, OUTPUT);  //9
   pinMode(31, OUTPUT);  //10
-
+  
   pinMode(32, OUTPUT);  //output for IDLE state
   pinMode(33, OUTPUT);  //output for SHORT
   pinMode(34, OUTPUT);  //output for LONG
@@ -114,17 +114,16 @@ void updateStateMachine() {
       digitalWrite(32, HIGH);
       digitalWrite(33, LOW);
       digitalWrite(34, LOW);
-      // Comment in if continuous light, comment out if you want light pulses
       lightOutput = LOW;
 
       // If the endbeam or centerbeam switch their logic, then change the state from idle to short
-      if (beam1Broken && ladderON == 0) {
+      if (beam1Broken && ladderOn == 0) {
         beamFirst = 1;
         state = State::SHORT;
         previousMillis = currentMillis;
       }
       
-      if (beam3Broken && ladderON == 0) {
+      if (beam3Broken && ladderOn == 0) {
         beamFirst = 3;
         state = State::SHORT;
         previousMillis = currentMillis;
@@ -132,23 +131,24 @@ void updateStateMachine() {
       break;
 
     case State::SHORT:
-      // Comment in if continuous light, comment out if you want light pulses
       lightOutput = HIGH;
       digitalWrite(32, LOW);
       digitalWrite(33, HIGH);
       digitalWrite(34, LOW);
       // If the timestamp becomes greater than time 1, return to idle
-      if (currentMillis - previousMillis >= minimumBlinkInterval && ladderON == 0) {
+      if (currentMillis - previousMillis >= minimumBlinkInterval && ladderOn == 0) {
         state = State::IDLE;
       }
 
       // If centerbeam switch its logic and either of the start beams was already triggered
       if (beam2Broken && beamFirst == 1) {
         state = State::LONG;
+        previousMillis = currentMillis;
       }
 
       if (beam2Broken && beamFirst == 3) {
-      state = State::LONG;
+        state = State::LONG;
+        previousMillis = currentMillis;
       }
       break;
 
@@ -160,34 +160,34 @@ void updateStateMachine() {
       lightOutput = HIGH;
       
       // If the endbeams switch their logic indicating a complete cross, then change the state from long to idle
-      if (beam3Broken && beamFirst == 1 && ladderON == 0) {
+      if (beam3Broken && beamFirst == 1 && ladderOn == 0) {
         beamFirst = 0;
-        delay(1000);
         state = State::IDLE;
+        previousMillis = currentMillis;
       }
 
-      if (beam3Broken && beamFirst == 3 && ladderON == 0) {
+      if (beam3Broken && beamFirst == 3 && ladderOn == 0) {
         beamFirst = 0;
-        delay(1000);
         state = State::IDLE;
+        previousMillis = currentMillis;
       }
       
-      if (beam1Broken && beamFirst == 3 && ladderON == 0) {
+      if (beam1Broken && beamFirst == 3 && ladderOn == 0) {
         beamFirst = 0;
-        delay(1000);
         state = State::IDLE;
+        previousMillis = currentMillis;
       }
       
-      if (beam1Broken && beamFirst == 1 && ladderON == 0) {
+      if (beam1Broken && beamFirst == 1 && ladderOn == 0) {
         beamFirst = 0;
-        delay(1000);
         state = State::IDLE;
+        previousMillis = currentMillis;
       }
 
-      if (ladderON == 0) {
+      if (ladderOn == 0) {
         beamFirst = 0;
-        delay(1000);
         state = State::IDLE;
+        previousMillis = currentMillis;
       } 
       break;
   }
@@ -247,11 +247,11 @@ void capacitive_touch() {
   // Calculate the average
   float average = (float)sum / arrayLength;
 
-  //defining ladderON boolean
+  //defining ladderOn boolean
   if (average < 0.4) {
-    ladderON = false;
+    ladderOn = false;
   } else if (average >= 0.4) {
-    ladderON = true;
+    ladderOn = true;
   }
 }
 

@@ -1,4 +1,3 @@
-// this is lisa's comment
 // Libraries
 #include <Wire.h>
 #include <math.h>
@@ -8,18 +7,8 @@
 #define beam1PinVoltage 5   // Digital pin 5 is wired to Optocoupler #1 (Beam break #1)
 #define beam2PinVoltage 7   // Digital pin 7 is wired to Optocoupler #2 (Beam break #2)
 #define beam3PinVoltage 9   // Digital pin 9 is wired to Optocoupler #3 (Beam break #3)
-#define outputPinVoltage 3  //Digital pin 3 is wired to solid-state relay, which sends 5V when Mode = HIGH
-// #define rung1 22
-// #define rung2 23
-// #define rung3 24
-// #define rung4 25
-// #define rung5 26
-// #define rung6 27
-// #define rung7 28
-// #define rung8 29
-// #define rung9 30
-// #define rung10 31
-#define trialBNC 32
+#define outputPinDay 2  // Digital pin 2 is for daytime lights, wired to SSR, which sense 5V when HIGH
+#define outputPinNight 3  // Digital pin 3 is for IR lights, wired to SSR, which sense 5V when HIGH
 #ifndef _BV
 #define _BV(bit) (1 << (bit))
 #endif
@@ -27,29 +16,26 @@
 // You can have up to 4 on one i2c bus but one is enough for testing!
 Adafruit_MPR121 cap = Adafruit_MPR121();
 
-// Keeps track of the last pins touched
-// so we know when buttons are 'released'
-uint16_t lasttouched = 0;
-uint16_t currtouched = 0;
-
 // defining variables
-int minimumBlinkInterval = 2000;   // minimum interval at which to blink (milliseconds)
-int maximumBlinkInterval = 10000;  // maximum interval at which to blink if the center beam is hit
+uint16_t lasttouched = 0; // variable for last capacitive touch sensor touched
+uint16_t currtouched = 0; // variable for the capacitive touch sensor that is currently touched
+int photocellPin = 8;     // Photocell analogue input on arduino, in this case using analog in 8
+int photocellReading;     // Analog reading from resistor divider (arbitrary units)
+int minimumBlinkInterval = 5000;   // minimum interval at which to blink (milliseconds)
+int beamFirst = 0;                 // declare a variable that will track the first beam that is broken
 const int rungNumber = 10;         // Number of rungs on the ladder
-const int arrayLength = 50;        // Number of cycles that the array is able to store
+const int arrayLength = 500;        // Number of cycles that the array is able to store
 int touchCountArray[arrayLength];  // creating array to store touch readings, initialized to all zeros
 int currentIndex = 0;              // Index for the current reading stored in array
-bool ladderON = false;             // if mouse is on the ladder
+bool lightsOn = false;             // variable to indicate if the ambient room lights are on
+bool ladderOn = false;             // if mouse is on the ladder
 unsigned long currentMillis = 0;   //timestamp variable, will be a counter
 unsigned long previousMillis = 0;
 bool lightOutput = LOW;   // Declare your output variabe
-int pulseDuration = 200;  // Pulse duration in milliseconds
-int numPulses = 0;
-int pulseCount = 0;
-unsigned long prevMillis = 0;
 // Define the states for the LED light in response to beam break
+
 enum class State {
-  IDLE,   //default condition, light's off
+  IDLE,   //default condition, lights off
   SHORT,  //two endbeams are broken, light's turned on temporarily
   LONG,   //two endbeams and centerbeam are both broken, light's turned on for a prolonged period of time
 };
@@ -63,7 +49,8 @@ void setup() {
   pinMode(beam3PinVoltage, INPUT_PULLUP);  // Input pullup means that the signal for digital pin 9 is HIGH if circuit is switched off!
   Serial.begin(9600);                      // Init serial connection
   Serial.println("Basic MOSFET Driver Test");
-  pinMode(outputPinVoltage, OUTPUT);
+  pinMode(outputPinDay, OUTPUT);
+  pinMode(outputPinNight, OUTPUT);
   while (!Serial) {  // needed to keep leonardo/micro from starting too fast!
     delay(10);
   }
@@ -87,7 +74,7 @@ void setup() {
   pinMode(29, OUTPUT);  //8
   pinMode(30, OUTPUT);  //9
   pinMode(31, OUTPUT);  //10
-
+  
   pinMode(32, OUTPUT);  //output for IDLE state
   pinMode(33, OUTPUT);  //output for SHORT
   pinMode(34, OUTPUT);  //output for LONG
@@ -97,6 +84,9 @@ void loop() {
   // Update the timestamp
   currentMillis = millis();  // Update the timestamp every millisecond
 
+  // assay whether the ambient lights are on
+  light_assay();
+
   //getting capacitive touch input
   capacitive_touch();
 
@@ -104,119 +94,101 @@ void loop() {
   updateStateMachine();
 
   // Set the light output
-  digitalWrite(outputPinVoltage, lightOutput);
+  if (lightsOn == true) {
+  digitalWrite(outputPinDay, lightOutput);
+  }
+  else if (lightsOn == false) {
+  digitalWrite(outputPinNight, lightOutput);
+  }
 
-  // put a delay so it isn't overwhelming
-  // delay(10);
-}
-
-
-// Start lights or stop lights
-// arguments lonoff bool
-// Const IP, PORT
-// Channel number
-// String can be tricky how to decode encode
-void turn_on_off_lights()
-{
-  //
-};   
+} 
 
 //code for switching between states
 void updateStateMachine() {
   bool beam1Broken = digitalRead(beam1PinVoltage);  // read state of beam #1
   bool beam2Broken = digitalRead(beam2PinVoltage);  // read state of beam #2
   bool beam3Broken = digitalRead(beam3PinVoltage);  // read state of beam #3
+  
   switch (state) {
-    case State::IDLE:
-        // Start lights or stop lights
-      turn_on_off_lights();   
+    case State::IDLE: 
       digitalWrite(32, HIGH);
       digitalWrite(33, LOW);
       digitalWrite(34, LOW);
-      // Comment in if continuous light, comment out if you want light pulses
       lightOutput = LOW;
-      // Comment in if light pulses, comment out if you want continuous light
-      // numPulses = 1;
-      // if (currentMillis - prevMillis >= pulseDuration) {
-      //   prevMillis = currentMillis;
-      //   if (pulseCount < numPulses * 2) {
-      //     lightOutput = !lightOutput;
-      //   }
-      //   pulseCount++;
-      //   if (pulseCount >= numPulses * 2) {
-      //     lightOutput = LOW;
-      //     // Finish the pulses
-      //     // Additional actions can be performed here after the pulses
-      //   }
-      // }
+
       // If the endbeam or centerbeam switch their logic, then change the state from idle to short
-      if ((beam1Broken && ladderON == 0) || (beam3Broken && ladderON == 0)) {
+      if (beam1Broken && ladderOn == 0) {
+        beamFirst = 1;
         state = State::SHORT;
         previousMillis = currentMillis;
-        pulseCount = 0;
+      }
+      
+      if (beam3Broken && ladderOn == 0) {
+        beamFirst = 3;
+        state = State::SHORT;
+        previousMillis = currentMillis;
       }
       break;
 
     case State::SHORT:
-      // Start lights or stop lights
-      turn_on_off_lights();
-      // Comment in if continuous light, comment out if you want light pulses
       lightOutput = HIGH;
-      // Comment in if light pulses, comment out if you want continuous light   
-      // numPulses = 5;
-      // digitalWrite(32, LOW);
-      // digitalWrite(33, HIGH);
-      // digitalWrite(34, LOW);
-      // if (currentMillis - prevMillis >= pulseDuration) {
-      //   prevMillis = currentMillis;
-      //   if (pulseCount < numPulses * 2) {
-      //     lightOutput = !lightOutput;
-      //   }
-      //   pulseCount++;
-      //   if (pulseCount >= numPulses * 2) {
-      //     lightOutput = LOW;
-      // // Finish the pulses
-      // // Additional actions can be performed here after the pulses
-      //   }
-      // }
+      digitalWrite(32, LOW);
+      digitalWrite(33, HIGH);
+      digitalWrite(34, LOW);
       // If the timestamp becomes greater than time 1, return to idle
-      if (currentMillis - previousMillis >= minimumBlinkInterval) {
+      if (currentMillis - previousMillis >= minimumBlinkInterval && ladderOn == 0) {
         state = State::IDLE;
-        pulseCount = 0;
       }
-      // If centerbeam switch its logic and timestamp is less than time 2, switch to LONG
-      else if (beam2Broken && currentMillis - previousMillis < maximumBlinkInterval) {
+
+      // If centerbeam switch its logic and either of the start beams was already triggered
+      if (beam2Broken && beamFirst == 1) {
         state = State::LONG;
-        //lightOutput = LOW;
-        pulseCount = 0;
+        previousMillis = currentMillis;
+      }
+
+      if (beam2Broken && beamFirst == 3) {
+        state = State::LONG;
+        previousMillis = currentMillis;
       }
       break;
 
     case State::LONG:
-      // Start lights or stop lights
-      turn_on_off_lights();    
+      // Start lights or stop lights 
       digitalWrite(32, LOW);
       digitalWrite(33, LOW);
       digitalWrite(34, HIGH);
-      // Comment in if continuous light, comment out if you want light pulses
-      // lightOutput = HIGH;
-      // Comment in if light pulses, comment out if you want continuous light  
-      // numPulses = 9;
-      // if (currentMillis - prevMillis >= pulseDuration) {
-      //   prevMillis = currentMillis;
-      //   if (pulseCount < (numPulses * 2)-1 ) {
-      //     lightOutput = !lightOutput;
-      //   }
-      //   pulseCount++;
-      //   if (pulseCount > (numPulses * 2) -1) {
-      //     lightOutput = LOW;
-      //   }
-      // }
-      // If the endbeam or centerbeam switch their logic, then change the state from long to idle
-      if (currentMillis - previousMillis > maximumBlinkInterval) {
+      lightOutput = HIGH;
+      
+      // If the endbeams switch their logic indicating a complete cross, then change the state from long to idle
+      if (beam3Broken && beamFirst == 1 && ladderOn == 0) {
+        beamFirst = 0;
         state = State::IDLE;
-        pulseCount = 0;
+        previousMillis = currentMillis;
       }
+
+      if (beam3Broken && beamFirst == 3 && ladderOn == 0) {
+        beamFirst = 0;
+        state = State::IDLE;
+        previousMillis = currentMillis;
+      }
+      
+      if (beam1Broken && beamFirst == 3 && ladderOn == 0) {
+        beamFirst = 0;
+        state = State::IDLE;
+        previousMillis = currentMillis;
+      }
+      
+      if (beam1Broken && beamFirst == 1 && ladderOn == 0) {
+        beamFirst = 0;
+        state = State::IDLE;
+        previousMillis = currentMillis;
+      }
+
+      if (ladderOn == 0) {
+        beamFirst = 0;
+        state = State::IDLE;
+        previousMillis = currentMillis;
+      } 
       break;
   }
 }
@@ -246,14 +218,12 @@ void capacitive_touch() {
 
   // This portion of code creates a byte array with 10 columns, each of which corresponds to a rung
   // The array continually updates with a "1" in each column for a run that is touched, otherwise it's 0
-  // The output is printexd to Serial Monitor
+  // The output is printed to Serial Monitor
   byte touchArray[rungNumber];
   for (int i = 0; i < rungNumber; i++) {  // Loop through the rungs to see which rungs are touched in each loop
     if (currtouched & (1 << i)) {
       touchArray[i] = 1;
     }
-    Serial.print(touchArray[i]);
-    Serial.print(", ");
   }
   Serial.println();
   memset(touchArray, 0, rungNumber);
@@ -277,10 +247,20 @@ void capacitive_touch() {
   // Calculate the average
   float average = (float)sum / arrayLength;
 
-  //defining ladderON boolean
+  //defining ladderOn boolean
   if (average < 0.4) {
-    ladderON = false;
+    ladderOn = false;
   } else if (average >= 0.4) {
-    ladderON = true;
+    ladderOn = true;
+  }
+}
+
+void light_assay() {
+  photocellReading = analogRead(photocellPin);  
+  // Light threshold is qualitatively determined
+  if (photocellReading < 200) {
+    lightsOn = false;
+  } else {
+    lightsOn = true;
   }
 }

@@ -3,18 +3,31 @@
 #include <math.h>
 #include "Adafruit_MPR121.h"
 
-// Pin definitions
-#define beam1PinVoltage 5   // Digital pin 5 is wired to Optocoupler #1 (Beam break #1)
-#define beam2PinVoltage 7   // Digital pin 7 is wired to Optocoupler #2 (Beam break #2)
-#define beam3PinVoltage 9   // Digital pin 9 is wired to Optocoupler #3 (Beam break #3)
-#define outputPinDay 2  // Digital pin 2 is for daytime lights, wired to SSR, which sense 5V when HIGH
-#define outputPinNight 3  // Digital pin 3 is for IR lights, wired to SSR, which sense 5V when HIGH
 #ifndef _BV
 #define _BV(bit) (1 << (bit))
 #endif
 
+// Variables for Touch Strength Calculation
+int touchStrengths[10]; // To hold absolute touch strength values
+int pwmValues[10]; // To hold PWM values
+uint16_t filteredDataArray[10]; // To hold filtered data values
+uint16_t baselineDataArray[10]; // To hold baseline data values
+
 // You can have up to 4 on one i2c bus but one is enough for testing!
 Adafruit_MPR121 cap = Adafruit_MPR121();
+
+// PWM Output Pins for Ladder Rungs
+const int rungPins[10] = {2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+
+// Pin definitions
+#define beam1PinVoltage 22
+#define beam2PinVoltage 23
+#define beam3PinVoltage 24
+#define outputPinDay 25
+#define outputPinNight 26
+#define IDLE_PIN 28
+#define SHORT_PIN 29
+#define LONG_PIN 30
 
 // defining variables
 uint16_t lasttouched = 0; // variable for last capacitive touch sensor touched
@@ -27,6 +40,7 @@ const int rungNumber = 10;         // Number of rungs on the ladder
 const int arrayLength = 500;        // Number of cycles that the array is able to store
 int touchCountArray[arrayLength];  // creating array to store touch readings, initialized to all zeros
 int currentIndex = 0;              // Index for the current reading stored in array
+int touchMax = 250;                // variable that stores the maximum value for touch on that ladder. THIS MUST BE MEASURED MANUALLY
 bool lightsOn = false;             // variable to indicate if the ambient room lights are on
 bool ladderOn = false;             // if mouse is on the ladder
 unsigned long currentMillis = 0;   //timestamp variable, will be a counter
@@ -44,9 +58,9 @@ enum class State {
 State state = State::IDLE;
 
 void setup() {
-  pinMode(beam1PinVoltage, INPUT_PULLUP);  // Input pullup means that the signal for digital pin 5 is HIGH if circuit is switched off!
-  pinMode(beam2PinVoltage, INPUT_PULLUP);  // Input pullup means that the signal for digital pin 7 is HIGH if circuit is switched off!
-  pinMode(beam3PinVoltage, INPUT_PULLUP);  // Input pullup means that the signal for digital pin 9 is HIGH if circuit is switched off!
+  pinMode(beam1PinVoltage, INPUT_PULLUP);  // Input pullup means that the signal for digital pin 22 is HIGH if circuit is switched off!
+  pinMode(beam2PinVoltage, INPUT_PULLUP);  // Input pullup means that the signal for digital pin 23 is HIGH if circuit is switched off!
+  pinMode(beam3PinVoltage, INPUT_PULLUP);  // Input pullup means that the signal for digital pin 24 is HIGH if circuit is switched off!
   Serial.begin(9600);                      // Init serial connection
   Serial.println("Basic MOSFET Driver Test");
   pinMode(outputPinDay, OUTPUT);
@@ -64,20 +78,21 @@ void setup() {
       ;
   }
   Serial.println("MPR121 found!");
-  pinMode(22, OUTPUT);  //1
-  pinMode(23, OUTPUT);  //2
-  pinMode(24, OUTPUT);  //3
-  pinMode(25, OUTPUT);  //4
-  pinMode(26, OUTPUT);  //5
-  pinMode(27, OUTPUT);  //6
-  pinMode(28, OUTPUT);  //7
-  pinMode(29, OUTPUT);  //8
-  pinMode(30, OUTPUT);  //9
-  pinMode(31, OUTPUT);  //10
-  
-  pinMode(32, OUTPUT);  //output for IDLE state
-  pinMode(33, OUTPUT);  //output for SHORT
-  pinMode(34, OUTPUT);  //output for LONG
+
+  // Initialize PWM capable pins for ladder rungs
+  for (int i = 0; i < 10; i++) {
+    pinMode(rungPins[i], OUTPUT);
+  }
+
+  // Setup digital pins for beams and lights
+  pinMode(beam1PinVoltage, INPUT_PULLUP);
+  pinMode(beam2PinVoltage, INPUT_PULLUP);
+  pinMode(beam3PinVoltage, INPUT_PULLUP);
+  pinMode(outputPinDay, OUTPUT);
+  pinMode(outputPinNight, OUTPUT);
+  pinMode(IDLE_PIN, OUTPUT); // State indication pins
+  pinMode(SHORT_PIN, OUTPUT);
+  pinMode(LONG_PIN, OUTPUT);
 }
 
 void loop() {
@@ -96,10 +111,20 @@ void loop() {
   // Set the light output
   if (lightsOn == true) {
   digitalWrite(outputPinDay, lightOutput);
-  }
-  else if (lightsOn == false) {
   digitalWrite(outputPinNight, lightOutput);
   }
+
+  else if (lightsOn == false) {
+  digitalWrite(outputPinDay, LOW);
+  digitalWrite(outputPinNight, lightOutput);
+  }
+
+    printArray("Filtered Data", filteredDataArray, 10);
+    printArray("Baseline Data", baselineDataArray, 10);
+    printArray("Touch Strengths", touchStrengths, 10);
+    printArray("PWM Values", pwmValues, 10);
+
+delay(1000);
 
 } 
 
@@ -111,9 +136,9 @@ void updateStateMachine() {
   
   switch (state) {
     case State::IDLE: 
-      digitalWrite(32, HIGH);
-      digitalWrite(33, LOW);
-      digitalWrite(34, LOW);
+      digitalWrite(28, HIGH);
+      digitalWrite(29, LOW);
+      digitalWrite(30, LOW);
       lightOutput = LOW;
 
       // If the endbeam or centerbeam switch their logic, then change the state from idle to short
@@ -132,9 +157,9 @@ void updateStateMachine() {
 
     case State::SHORT:
       lightOutput = HIGH;
-      digitalWrite(32, LOW);
-      digitalWrite(33, HIGH);
-      digitalWrite(34, LOW);
+      digitalWrite(28, LOW);
+      digitalWrite(29, HIGH);
+      digitalWrite(30, LOW);
       // If the timestamp becomes greater than time 1, return to idle
       if (currentMillis - previousMillis >= minimumBlinkInterval && ladderOn == 0) {
         state = State::IDLE;
@@ -154,9 +179,9 @@ void updateStateMachine() {
 
     case State::LONG:
       // Start lights or stop lights 
-      digitalWrite(32, LOW);
-      digitalWrite(33, LOW);
-      digitalWrite(34, HIGH);
+      digitalWrite(28, LOW);
+      digitalWrite(29, LOW);
+      digitalWrite(30, HIGH);
       lightOutput = HIGH;
       
       // If the endbeams switch their logic indicating a complete cross, then change the state from long to idle
@@ -195,6 +220,16 @@ void updateStateMachine() {
 
 
 void capacitive_touch() {
+  for (int i = 0; i < 10; i++) {
+      filteredDataArray[i] = cap.filteredData(i);
+      baselineDataArray[i] = cap.baselineData(i);
+      touchStrengths[i] = abs((int)filteredDataArray[i] - (int)baselineDataArray[i]);
+
+      pwmValues[i] = map(touchStrengths[i], 0, touchMax, 0, 255); // Adjust based on observed touch strength
+      pwmValues[i] = constrain(pwmValues[i], 0, 255);
+      analogWrite(rungPins[i], pwmValues[i]);
+    }
+
   currtouched = cap.touched();  // Create a variable currtouched that stores all touched rungs
 
   for (uint8_t i = 0; i < 12; i++) {
@@ -202,13 +237,11 @@ void capacitive_touch() {
     if ((currtouched & _BV(i)) && !(lasttouched & _BV(i))) {
       Serial.print(i);
       Serial.println(" touched");
-      digitalWrite(i + 22, HIGH);
     }
     // if it was touched and now isnt, alert!
     if (!(currtouched & _BV(i)) && (lasttouched & _BV(i))) {
       Serial.print(i);
       Serial.println(" released");
-      digitalWrite(i + 22, LOW);
     }
   }
 
@@ -263,4 +296,22 @@ void light_assay() {
   } else {
     lightsOn = true;
   }
+}
+
+void printArray(const char* label, uint16_t array[], int length) {
+  Serial.print(label); Serial.print(": ");
+  for (int i = 0; i < length; i++) {
+    Serial.print(array[i]);
+    if (i < length - 1) Serial.print(", ");
+  }
+  Serial.println();
+}
+
+void printArray(const char* label, int array[], int length) {
+  Serial.print(label); Serial.print(": ");
+  for (int i = 0; i < length; i++) {
+    Serial.print(array[i]);
+    if (i < length - 1) Serial.print(", ");
+  }
+  Serial.println();
 }

@@ -18,8 +18,6 @@ Adafruit_MPR121 cap1 = Adafruit_MPR121();
 Adafruit_MPR121 cap2 = Adafruit_MPR121();
 
 // defining variables
-uint16_t lasttouched1 = 0; // variable for last capacitive touch sensor touched on board #1
-uint16_t lasttouched2 = 0; // variable for last capacitive touch sensor touched on board #2
 uint16_t currtouched = 0; // variable for the capacitive touch sensor that is currently touched on board #1
 int photocellPin = 8;     // Photocell analogue input on arduino, in this case using analog in 8
 int photocellReading;     // Analog reading from resistor divider (arbitrary units)
@@ -104,30 +102,26 @@ void loop() {
 
   //getting capacitive touch input for the board that has been selected for this cycle
   if (ladderChoice == HIGH) {
-    capacitive_touch(cap1, lasttouched1);
+    capacitive_touch(cap1);
   }
   else if (ladderChoice == LOW) {
-    capacitive_touch(cap2, lasttouched2);
+    capacitive_touch(cap2);
   }
 
   // Update the light states
   updateStateMachine();
 
   // Set the light output
+  digitalWrite(outputPinNight, HIGH);
   if (lightsOn == true) {
   digitalWrite(outputPinDay, lightOutput);
-  digitalWrite(outputPinNight, lightOutput);
-  }
-  else if (lightsOn == false) {
-  digitalWrite(outputPinNight, !lightOutput);
-  digitalWrite(outputPinNight, lightOutput);
   }
 
   // Change the ladder output state (either will be front rungs if HIGH or back rungs if LOW)
   ladderChoice = !ladderChoice;
   digitalWrite(32, ladderChoice);
 
-delay(1);
+delay(0.5); // Sets the frequency of loop to 2 kHz, meaning capacitance is being sample on each board at 1 Hz
 
 } 
 
@@ -222,26 +216,19 @@ void updateStateMachine() {
 }
 
 
-void capacitive_touch(Adafruit_MPR121 &cap, uint16_t &lasttouched) {
+void capacitive_touch(Adafruit_MPR121 &cap) {
   currtouched = cap.touched();  // Create a variable currtouched1 that stores all touched rungs for board #1
 
   for (uint8_t i = 0; i < 12; i++) {
     // it if is touched and wasnt touched before, alert!
-    if ((currtouched & _BV(i)) && !(lasttouched & _BV(i))) {
-      Serial.print(i);
-      Serial.println(" touched");
+    if ((currtouched & _BV(i))) {
       digitalWrite(i + 22, HIGH);
     }
     // if it was touched and now isnt, alert!
-    if (!(currtouched & _BV(i)) && (lasttouched & _BV(i))) {
-      Serial.print(i);
-      Serial.println(" released");
+    if (!(currtouched & _BV(i))) {
       digitalWrite(i + 22, LOW);
     }
   }
-
-  // reset our state
-  lasttouched = currtouched;
 
 
   // This portion of code creates a byte array with 10 columns, each of which corresponds to a rung
@@ -253,7 +240,6 @@ void capacitive_touch(Adafruit_MPR121 &cap, uint16_t &lasttouched) {
       touchArray[i] = 1;
     }
   }
-  Serial.println();
   memset(touchArray, 0, rungNumber);
 
   // This portion of code creates an array that is used to get an integrated view
@@ -286,7 +272,7 @@ void capacitive_touch(Adafruit_MPR121 &cap, uint16_t &lasttouched) {
 void light_assay() {
   photocellReading = analogRead(photocellPin);  
   // Light threshold is qualitatively determined
-  if (photocellReading < 200) {
+  if (photocellReading < 600) {
     lightsOn = false;
   } else {
     lightsOn = true;

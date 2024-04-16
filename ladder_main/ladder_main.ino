@@ -29,11 +29,13 @@ int touchCountArray[arrayLength];  // creating array to store touch readings, in
 int currentIndex = 0;              // Index for the current reading stored in array
 bool lightsOn = false;             // variable to indicate if the ambient room lights are on
 bool ladderOn = false;             // if mouse is on the ladder
-unsigned long currentMillis = 0;   //timestamp variable, will be a counter
-unsigned long previousMillis = 0;
+unsigned long currentMillis = 0;   //timestamp variable, will be a counter in milliseconds
+unsigned long previousMillis = 0; // stores the last time the milli counter was updated
+unsigned long currentMicros = 0; //timestamp variable, will be a counter in microseconds
+unsigned long previousMicros = 0;  // Stores the last time the variable was updated
+const long interval = 500;         // Interval at which to update the variable (500 microseconds, or 0.5 millisecond
 bool lightOutput = LOW;   // Declare your output variabe
-bool ladderChoice = LOW;
-// Define the states for the LED light in response to beam break
+bool ladderChoice;
 
 enum class State {
   IDLE,   //default condition, lights off
@@ -91,38 +93,38 @@ void setup() {
   pinMode(33, OUTPUT);  //output for IDLE state
   pinMode(34, OUTPUT);  //output for SHORT
   pinMode(35, OUTPUT);  //output for LONG
+
+  digitalWrite(outputPinNight, HIGH); // Sets IR lights to be on all the time
 }
 
 void loop() {
   // Update the timestamp
   currentMillis = millis();  // Update the timestamp every millisecond
+  currentMicros = micros();  // Update the timestamp every microsecond
 
-  // assay whether the ambient lights are on
-  light_assay();
-
-  //getting capacitive touch input for the board that has been selected for this cycle
-  if (ladderChoice == HIGH) {
+  if (ladderChoice == HIGH) {   //getting capacitive touch input for the board that has been selected for this cycle
     capacitive_touch(cap1);
   }
   else if (ladderChoice == LOW) {
     capacitive_touch(cap2);
   }
 
-  // Update the light states
-  updateStateMachine();
+  if (currentMicros - previousMicros >= 500) {
+    previousMicros = currentMicros;  // Remember the time of this update
+    ladderChoice = !ladderChoice;
+  }
+  digitalWrite(32, ladderChoice);
+
+  // assay whether the ambient lights are on
+  light_assay();
+
+  // // Update the light states
+  // updateStateMachine();
 
   // Set the light output
-  digitalWrite(outputPinNight, HIGH);
   if (lightsOn == true) {
   digitalWrite(outputPinDay, lightOutput);
   }
-
-  // Change the ladder output state (either will be front rungs if HIGH or back rungs if LOW)
-  ladderChoice = !ladderChoice;
-  digitalWrite(32, ladderChoice);
-
-delay(0.5); // Sets the frequency of loop to 2 kHz, meaning capacitance is being sample on each board at 1 Hz
-
 } 
 
 //code for switching between states
@@ -215,11 +217,10 @@ void updateStateMachine() {
   }
 }
 
-
 void capacitive_touch(Adafruit_MPR121 &cap) {
-  currtouched = cap.touched();  // Create a variable currtouched1 that stores all touched rungs for board #1
+  currtouched = cap.touched();  // Create a variable currtouched1 that stores all touched rungs for board #1 as a sum of binary outputs
 
-  for (uint8_t i = 0; i < 12; i++) {
+  for (uint8_t i = 0; i < 10; i++) {
     // it if is touched and wasnt touched before, alert!
     if ((currtouched & _BV(i))) {
       digitalWrite(i + 22, HIGH);
@@ -229,7 +230,6 @@ void capacitive_touch(Adafruit_MPR121 &cap) {
       digitalWrite(i + 22, LOW);
     }
   }
-
 
   // This portion of code creates a byte array with 10 columns, each of which corresponds to a rung
   // The array continually updates with a "1" in each column for a run that is touched, otherwise it's 0

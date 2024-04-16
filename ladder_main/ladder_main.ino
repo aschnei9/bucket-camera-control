@@ -118,8 +118,8 @@ void loop() {
   // assay whether the ambient lights are on
   light_assay();
 
-  // // Update the light states
-  // updateStateMachine();
+  // Update the light states
+  updateStateMachine();
 
   // Set the light output
   if (lightsOn == true) {
@@ -272,7 +272,7 @@ void capacitive_touch(Adafruit_MPR121 &cap) {
 void light_assay() {
   photocellReading = analogRead(photocellPin);  
   // Light threshold is qualitatively determined
-  if (photocellReading < 600) {
+  if (photocellReading < 300) {
     lightsOn = false;
   } else {
     lightsOn = true;

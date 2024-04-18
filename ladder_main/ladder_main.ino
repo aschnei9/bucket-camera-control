@@ -24,17 +24,15 @@ int photocellReading;     // Analog reading from resistor divider (arbitrary uni
 int minimumBlinkInterval = 5000;   // minimum interval at which to blink (milliseconds)
 int beamFirst = 0;                 // declare a variable that will track the first beam that is broken
 const int rungNumber = 10;         // Number of rungs on the ladder
-const int arrayLength = 500;        // Number of cycles that the array is able to store
+const int arrayLength = 30;        // Number of cycles that the array is able to store
 int touchCountArray[arrayLength];  // creating array to store touch readings, initialized to all zeros
 int currentIndex = 0;              // Index for the current reading stored in array
-bool lightsOn = false;             // variable to indicate if the ambient room lights are on
 bool ladderOn = false;             // if mouse is on the ladder
 unsigned long currentMillis = 0;   //timestamp variable, will be a counter in milliseconds
 unsigned long previousMillis = 0; // stores the last time the milli counter was updated
 unsigned long currentMicros = 0; //timestamp variable, will be a counter in microseconds
 unsigned long previousMicros = 0;  // Stores the last time the variable was updated
 const long interval = 500;         // Interval at which to update the variable (500 microseconds, or 0.5 millisecond
-bool lightOutput = LOW;   // Declare your output variabe
 bool ladderChoice;
 
 enum class State {
@@ -104,8 +102,7 @@ void loop() {
 
   if (ladderChoice == HIGH) {   //getting capacitive touch input for the board that has been selected for this cycle
     capacitive_touch(cap1);
-  }
-  else if (ladderChoice == LOW) {
+  } else {
     capacitive_touch(cap2);
   }
 
@@ -115,17 +112,44 @@ void loop() {
   }
   digitalWrite(32, ladderChoice);
 
-  // assay whether the ambient lights are on
-  light_assay();
-
   // Update the light states
   updateStateMachine();
+}
 
-  // Set the light output
-  if (lightsOn == true) {
-  digitalWrite(outputPinDay, lightOutput);
+void switchToIdle() {
+  digitalWrite(outputPinDay, LOW);
+  state = State::IDLE;
+  digitalWrite(33, HIGH);
+  digitalWrite(34, LOW);
+  digitalWrite(35, LOW);
+}
+
+void switchToShort() {
+  if (is_light_on()) {
+    digitalWrite(outputPinDay, HIGH);
   }
-} 
+  else {
+    digitalWrite(outputPinDay, LOW);
+  }
+  state = State::SHORT;
+  digitalWrite(33, LOW);
+  digitalWrite(34, HIGH);
+  digitalWrite(35, LOW);
+}
+
+void switchToLong() {
+  if (is_light_on()) {
+    digitalWrite(outputPinDay, HIGH);
+  }
+  else {
+    digitalWrite(outputPinDay, LOW);
+  }
+  state = State::LONG;
+  digitalWrite(33, LOW);
+  digitalWrite(34, LOW);
+  digitalWrite(35, HIGH);
+}
+
 
 //code for switching between states
 void updateStateMachine() {
@@ -135,83 +159,39 @@ void updateStateMachine() {
   
   switch (state) {
     case State::IDLE: 
-      digitalWrite(33, HIGH);
-      digitalWrite(34, LOW);
-      digitalWrite(35, LOW);
-      lightOutput = LOW;
-
+    
       // If the endbeam or centerbeam switch their logic, then change the state from idle to short
       if (beam1Broken && ladderOn == 0) {
         beamFirst = 1;
-        state = State::SHORT;
         previousMillis = currentMillis;
+        switchToShort();
       }
       
       if (beam3Broken && ladderOn == 0) {
         beamFirst = 3;
-        state = State::SHORT;
         previousMillis = currentMillis;
+        switchToShort();
       }
       break;
 
     case State::SHORT:
-      lightOutput = HIGH;
-      digitalWrite(33, LOW);
-      digitalWrite(34, HIGH);
-      digitalWrite(35, LOW);
       // If the timestamp becomes greater than time 1, return to idle
       if (currentMillis - previousMillis >= minimumBlinkInterval && ladderOn == 0) {
-        state = State::IDLE;
+        switchToIdle();
       }
 
       // If centerbeam switch its logic and either of the start beams was already triggered
-      if (beam2Broken && beamFirst == 1) {
-        state = State::LONG;
+      if (beam2Broken && (beamFirst == 1 || beamFirst == 3)) {
         previousMillis = currentMillis;
-      }
-
-      if (beam2Broken && beamFirst == 3) {
-        state = State::LONG;
-        previousMillis = currentMillis;
+        switchToLong();
       }
       break;
 
     case State::LONG:
-      // Start lights or stop lights 
-      digitalWrite(33, LOW);
-      digitalWrite(34, LOW);
-      digitalWrite(35, HIGH);
-      lightOutput = HIGH;
-      
-      // If the endbeams switch their logic indicating a complete cross, then change the state from long to idle
-      if (beam3Broken && beamFirst == 1 && ladderOn == 0) {
-        beamFirst = 0;
-        state = State::IDLE;
-        previousMillis = currentMillis;
-      }
-
-      if (beam3Broken && beamFirst == 3 && ladderOn == 0) {
-        beamFirst = 0;
-        state = State::IDLE;
-        previousMillis = currentMillis;
-      }
-      
-      if (beam1Broken && beamFirst == 3 && ladderOn == 0) {
-        beamFirst = 0;
-        state = State::IDLE;
-        previousMillis = currentMillis;
-      }
-      
-      if (beam1Broken && beamFirst == 1 && ladderOn == 0) {
-        beamFirst = 0;
-        state = State::IDLE;
-        previousMillis = currentMillis;
-      }
-
       if (ladderOn == 0) {
         beamFirst = 0;
-        state = State::IDLE;
         previousMillis = currentMillis;
+        switchToIdle();
       } 
       break;
   }
@@ -231,50 +211,33 @@ void capacitive_touch(Adafruit_MPR121 &cap) {
     }
   }
 
-  // This portion of code creates a byte array with 10 columns, each of which corresponds to a rung
-  // The array continually updates with a "1" in each column for a run that is touched, otherwise it's 0
-  // The output is printed to Serial Monitor
-  byte touchArray[rungNumber];
-  for (int i = 0; i < rungNumber; i++) {  // Loop through the rungs to see which rungs are touched in each loop
-    if (currtouched & (1 << i)) {
-      touchArray[i] = 1;
-    }
+  int is_touch = (currtouched > 0) ? 1 : 0;
+  if (currentIndex < arrayLength) {
+    touchCountArray[currentIndex++] = is_touch;  // Store the number and move curr pointer
+  } else {
+    touchCountArray[0] = is_touch;
+    currentIndex = 0;
   }
-  memset(touchArray, 0, rungNumber);
 
-  // This portion of code creates an array that is used to get an integrated view
-  // of when the mouse touched the ladder
-  touchCountArray[arrayLength];
-  int touchCount = 0;                 // Get the touch status as a 12-bit number
-  for (uint8_t i = 0; i < 12; i++) {  // Loop through each touch pad to count the number of touches
-    if (currtouched & (1 << i)) {
-      touchCount++;
-    }
-  }
-  touchCountArray[currentIndex] = touchCount;       // Store the touches in the array
-  currentIndex = (currentIndex + 1) % arrayLength;  // Move to the next index, replace the previous
-  //finding the sum of touchCountArray each cycle
+  //finding the average of touchCountArray each cycle
   int sum = 0;
   for (int i = 0; i < arrayLength; i++) {
     sum += touchCountArray[i];
   }
-  // Calculate the average
   float average = (float)sum / arrayLength;
 
   //defining ladderOn boolean
-  if (average < 0.4) {
+  if (average < 0.3) {
     ladderOn = false;
-  } else if (average >= 0.4) {
+  } else {
     ladderOn = true;
   }
 }
 
-void light_assay() {
-  photocellReading = analogRead(photocellPin);  
-  // Light threshold is qualitatively determined
-  if (photocellReading < 300) {
-    lightsOn = false;
+bool is_light_on() {
+  if (analogRead(photocellPin) < 300) {
+    return false;
   } else {
-    lightsOn = true;
+    return true;
   }
 }

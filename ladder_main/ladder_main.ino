@@ -9,9 +9,6 @@
 #define beam3PinVoltage 9   // Digital pin 9 is wired to Optocoupler #3 (Beam break #3)
 #define outputPinDay 2  // Digital pin 2 is for daytime lights, wired to SSR, which sense 5V when HIGH
 #define outputPinNight 3  // Digital pin 3 is for IR lights, wired to SSR, which sense 5V when HIGH
-#ifndef _BV
-#define _BV(bit) (1 << (bit))
-#endif
 
 // You can have up to 4 on one i2c bus but one is enough for testing!
 Adafruit_MPR121 cap1 = Adafruit_MPR121();
@@ -21,16 +18,18 @@ Adafruit_MPR121 cap2 = Adafruit_MPR121();
 uint16_t currtouched = 0; // variable for the capacitive touch sensor that is currently touched on board #1
 int photocellPin = 8;     // Photocell analogue input on arduino, in this case using analog in 8
 int photocellReading;     // Analog reading from resistor divider (arbitrary units)
-int minimumBlinkInterval = 5000;   // minimum interval at which to blink (milliseconds)
+int minimumBlinkInterval = 5000;   // (milliseconds) prevents fast switching between idle and short state after mice breaks the beam and before it touches any rungs
 int beamFirst = 0;                 // declare a variable that will track the first beam that is broken
 const int rungNumber = 10;         // Number of rungs on the ladder
-const int arrayLength = 30;        // Number of cycles that the array is able to store
+const int arrayLength = 300;       // Number of cycles that the array is able to store
 int touchCountArray[arrayLength];  // creating array to store touch readings, initialized to all zeros
 int currentIndex = 0;              // Index for the current reading stored in array
 bool ladderOn = false;             // if mouse is on the ladder
+int outRungStatus[rungNumber];     // True or False for rung 1 to 10
+int curRungStatus[rungNumber];
 unsigned long currentMillis = 0;   //timestamp variable, will be a counter in milliseconds
-unsigned long previousMillis = 0; // stores the last time the milli counter was updated
-unsigned long currentMicros = 0; //timestamp variable, will be a counter in microseconds
+unsigned long previousMillis = 0;  // stores the last time the milli counter was updated
+unsigned long currentMicros = 0;   //timestamp variable, will be a counter in microseconds
 unsigned long previousMicros = 0;  // Stores the last time the variable was updated
 const long interval = 500;         // Interval at which to update the variable (500 microseconds, or 0.5 millisecond
 bool ladderChoice;
@@ -96,22 +95,20 @@ void setup() {
 }
 
 void loop() {
-  // Update the timestamp
   currentMillis = millis();  // Update the timestamp every millisecond
   currentMicros = micros();  // Update the timestamp every microsecond
+
+  if (currentMicros - previousMicros >= interval) {
+    previousMicros = currentMicros; // Remember the time of this update
+    ladderChoice = !ladderChoice;
+  }
+  digitalWrite(32, ladderChoice);
 
   if (ladderChoice == HIGH) {   //getting capacitive touch input for the board that has been selected for this cycle
     capacitive_touch(cap1);
   } else {
     capacitive_touch(cap2);
   }
-
-  if (currentMicros - previousMicros >= 500) {
-    previousMicros = currentMicros;  // Remember the time of this update
-    ladderChoice = !ladderChoice;
-  }
-  digitalWrite(32, ladderChoice);
-
   // Update the light states
   updateStateMachine();
 }
@@ -158,8 +155,7 @@ void updateStateMachine() {
   bool beam3Broken = digitalRead(beam3PinVoltage);  // read state of beam #3
   
   switch (state) {
-    case State::IDLE: 
-    
+    case State::IDLE:
       // If the endbeam or centerbeam switch their logic, then change the state from idle to short
       if (beam1Broken && ladderOn == 0) {
         beamFirst = 1;
@@ -197,25 +193,28 @@ void updateStateMachine() {
   }
 }
 
+void intToBitArray(int num, int* bitArray, int size) {
+  for (int i = 0; i < size; i++) {
+    bitArray[i] = (num >> i) & 1;
+  }
+}
+
 void capacitive_touch(Adafruit_MPR121 &cap) {
   currtouched = cap.touched();  // Create a variable currtouched1 that stores all touched rungs for board #1 as a sum of binary outputs
-
-  for (uint8_t i = 0; i < 10; i++) {
-    // it if is touched and wasnt touched before, alert!
-    if ((currtouched & _BV(i))) {
-      digitalWrite(i + 22, HIGH);
-    }
-    // if it was touched and now isnt, alert!
-    if (!(currtouched & _BV(i))) {
-      digitalWrite(i + 22, LOW);
+  intToBitArray(currtouched, curRungStatus, rungNumber); // return a 1/0 array of size 10; [1,0,0,0,1,0,0,0,0] means rung 1 and 6 were touched
+  for (int i = 0; i < rungNumber; i++) {
+    // Only invoke a digitalWrite when there are changes (when the array outRungStatus is different from the array curRungStatus).
+    if (outRungStatus[i] != curRungStatus[i]) {
+      outRungStatus[i] = curRungStatus[i];
+      digitalWrite(i + 22, outRungStatus[i]);
     }
   }
 
-  int is_touch = (currtouched > 0) ? 1 : 0;
+  int anyTouch = (currtouched > 0) ? 1 : 0;
   if (currentIndex < arrayLength) {
-    touchCountArray[currentIndex++] = is_touch;  // Store the number and move curr pointer
+    touchCountArray[currentIndex++] = anyTouch;  // Store the number and move curr pointer
   } else {
-    touchCountArray[0] = is_touch;
+    touchCountArray[0] = anyTouch;
     currentIndex = 0;
   }
 

@@ -18,20 +18,19 @@ Adafruit_MPR121 cap2 = Adafruit_MPR121();
 uint16_t currtouched = 0; // variable for the capacitive touch sensor that is currently touched on board #1
 int photocellPin = 8;     // Photocell analogue input on arduino, in this case using analog in 8
 int photocellReading;     // Analog reading from resistor divider (arbitrary units)
-int minimumBlinkInterval = 5000;   // (milliseconds) prevents fast switching between idle and short state after mice breaks the beam and before it touches any rungs
 int beamFirst = 0;                 // declare a variable that will track the first beam that is broken
 const int rungNumber = 10;         // Number of rungs on the ladder
-const int arrayLength = 300;       // Number of cycles that the array is able to store
+const int arrayLength = 50;       // Number of cycles that the array is able to store
 int touchCountArray[arrayLength];  // creating array to store touch readings, initialized to all zeros
 int currentIndex = 0;              // Index for the current reading stored in array
 bool ladderOn = false;             // if mouse is on the ladder
 int outRungStatus[rungNumber];     // True or False for rung 1 to 10
 int curRungStatus[rungNumber];
-unsigned long currentMillis = 0;   //timestamp variable, will be a counter in milliseconds
-unsigned long previousMillis = 0;  // stores the last time the milli counter was updated
-unsigned long currentMicros = 0;   //timestamp variable, will be a counter in microseconds
+const long interval = 500;         // (microseconds) Interval at which to update which side of the ladder is being recorded
+const long minimumBlinkInterval = 5000000;   // (microseconds) prevents fast switching between idle and short state after mice breaks the beam and before it touches any rungs
+unsigned long currentMicros = 0;   // timestamp variable, will be a counter in microseconds
 unsigned long previousMicros = 0;  // Stores the last time the variable was updated
-const long interval = 500;         // Interval at which to update the variable (500 microseconds, or 0.5 millisecond
+unsigned long lastShortMicros = 0; // Used with minimumBlinkIntervial
 bool ladderChoice;
 
 enum class State {
@@ -47,6 +46,10 @@ void setup() {
   pinMode(beam1PinVoltage, INPUT_PULLUP);  // Input pullup means that the signal for digital pin 5 is HIGH if circuit is switched off!
   pinMode(beam2PinVoltage, INPUT_PULLUP);  // Input pullup means that the signal for digital pin 7 is HIGH if circuit is switched off!
   pinMode(beam3PinVoltage, INPUT_PULLUP);  // Input pullup means that the signal for digital pin 9 is HIGH if circuit is switched off!
+  
+  Wire.begin();
+  Wire.setClock(800000UL);
+  
   Serial.begin(9600);                      // Init serial connection
   Serial.println("Setting up!");
   Serial.println("Basic MOSFET Driver Test");
@@ -59,6 +62,7 @@ void setup() {
   Serial.println("Adafruit MPR121 Capacitive Touch sensor #1 test");
   // Default address is 0x5A, if ADDR is tied to 3.3V its 0x5B
   // If tied to SDA its 0x5C and if SCL then 0x5D
+
   if (!cap1.begin(0x5A)) {
     Serial.println("MPR121 board #1 not found, check wiring?");
     while (1)
@@ -92,18 +96,16 @@ void setup() {
   pinMode(35, OUTPUT);  //output for LONG
 
   digitalWrite(outputPinNight, HIGH); // Sets IR lights to be on all the time
+  switchToIdle();
 }
 
 void loop() {
-  currentMillis = millis();  // Update the timestamp every millisecond
   currentMicros = micros();  // Update the timestamp every microsecond
 
   if (currentMicros - previousMicros >= interval) {
     previousMicros = currentMicros; // Remember the time of this update
     ladderChoice = !ladderChoice;
   }
-  digitalWrite(32, ladderChoice);
-
   if (ladderChoice == HIGH) {   //getting capacitive touch input for the board that has been selected for this cycle
     capacitive_touch(cap1);
   } else {
@@ -122,6 +124,7 @@ void switchToIdle() {
 }
 
 void switchToShort() {
+  // Serial.println("switching to short");
   if (is_light_on()) {
     digitalWrite(outputPinDay, HIGH);
   }
@@ -132,6 +135,7 @@ void switchToShort() {
   digitalWrite(33, LOW);
   digitalWrite(34, HIGH);
   digitalWrite(35, LOW);
+  lastShortMicros = currentMicros;
 }
 
 void switchToLong() {
@@ -145,48 +149,33 @@ void switchToLong() {
   digitalWrite(33, LOW);
   digitalWrite(34, LOW);
   digitalWrite(35, HIGH);
+  lastShortMicros = currentMicros;
 }
-
 
 //code for switching between states
 void updateStateMachine() {
   bool beam1Broken = digitalRead(beam1PinVoltage);  // read state of beam #1
   bool beam2Broken = digitalRead(beam2PinVoltage);  // read state of beam #2
   bool beam3Broken = digitalRead(beam3PinVoltage);  // read state of beam #3
-  
+
   switch (state) {
     case State::IDLE:
-      // If the endbeam or centerbeam switch their logic, then change the state from idle to short
-      if (beam1Broken && ladderOn == 0) {
-        beamFirst = 1;
-        previousMillis = currentMillis;
-        switchToShort();
-      }
-      
-      if (beam3Broken && ladderOn == 0) {
-        beamFirst = 3;
-        previousMillis = currentMillis;
+      if ((beam1Broken || beam3Broken) && ladderOn == 0) {
         switchToShort();
       }
       break;
 
     case State::SHORT:
-      // If the timestamp becomes greater than time 1, return to idle
-      if (currentMillis - previousMillis >= minimumBlinkInterval && ladderOn == 0) {
+      if ((currentMicros - lastShortMicros >= minimumBlinkInterval) && ladderOn == 0) {
         switchToIdle();
       }
-
-      // If centerbeam switch its logic and either of the start beams was already triggered
-      if (beam2Broken && (beamFirst == 1 || beamFirst == 3)) {
-        previousMillis = currentMillis;
+      if (beam2Broken) {
         switchToLong();
       }
       break;
 
     case State::LONG:
-      if (ladderOn == 0) {
-        beamFirst = 0;
-        previousMillis = currentMillis;
+      if ((currentMicros - lastShortMicros >= minimumBlinkInterval) && ladderOn == 0) {
         switchToIdle();
       } 
       break;
@@ -209,7 +198,8 @@ void capacitive_touch(Adafruit_MPR121 &cap) {
       digitalWrite(i + 22, outRungStatus[i]);
     }
   }
-
+  digitalWrite(32, ladderChoice);
+  
   int anyTouch = (currtouched > 0) ? 1 : 0;
   if (currentIndex < arrayLength) {
     touchCountArray[currentIndex++] = anyTouch;  // Store the number and move curr pointer
@@ -226,7 +216,7 @@ void capacitive_touch(Adafruit_MPR121 &cap) {
   float average = (float)sum / arrayLength;
 
   //defining ladderOn boolean
-  if (average < 0.3) {
+  if (average < 0.1) { // the threhold must be greater than 0.5, because of ladder has 2 sides
     ladderOn = false;
   } else {
     ladderOn = true;
@@ -235,8 +225,10 @@ void capacitive_touch(Adafruit_MPR121 &cap) {
 
 bool is_light_on() {
   if (analogRead(photocellPin) < 300) {
+    // Serial.println("it's night");
     return false;
   } else {
+    // Serial.println("it's day");
     return true;
   }
 }

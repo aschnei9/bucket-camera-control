@@ -1,0 +1,46 @@
+sudo apt-get update
+sudo apt-get install tmux
+sudo apt remove python3-rpi.gpio
+pip3 install rpi-lgpio --break-system-packages
+sudo raspi-config # change the keyboard option to US keyboard
+
+# create ssh key to upload
+ssh-keygen -t rsa -b 2048
+ssh-copy-id jimmy.zhong@marvin.wustl.edu
+
+
+### ladder pi only
+# Enable i2c communicate
+sudo raspi-config => navigate to "Interfacing Options". Select I2C and enable it.
+
+sudo i2cdetect -y 1 => make sure you see both 5A and 5B
+
+# Jack up the clockrate for the i2c communication
+sudo nano /boot/firmware/config.txt
+set the I2C clock rate to 400 kHz (which is faster than the default 100 kHz), add or modify the following line:
+dtparam=i2c_arm=on,i2c_arm_baudrate=400000
+
+
+
+## to do the same thing in Windows powershell:
+$username = "jimmy.zhong"
+$server = "marvin.wustl.edu"
+$pubkeypath = "$env:USERPROFILE\.ssh\id_rsa.pub"
+$pubkey = Get-Content $pubkeypath
+
+ssh cage1-camera1@cage1-camera1 "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
+
+for f in $(ls video_timestamps/*.h264); do
+ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of default=nokey=1:noprint_wrappers=1 $f
+done
+
+cage_name=c
+age3
+for f in cross_clips touch_digital videos video_timestamps; do
+mkdir ${cage_name}/$f
+done
+
+scp -r J_tower_scripts cage1-ladder@cage1-ladder:~/Desktop
+scp -r J_tower_scripts cage2-ladder@cage2-ladder:~/Desktop
+scp -r J_tower_scripts cage3-ladder@cage3-ladder:~/Desktop
+

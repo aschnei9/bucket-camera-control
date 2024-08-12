@@ -1,5 +1,6 @@
 from datetime import datetime
 import subprocess
+import threading
 import socket
 import pytz
 import smbus2
@@ -15,12 +16,12 @@ def get_str_now():
     str_time = current_time.strftime("%Y-%m-%d_%H-%M-%S")
     return str_time
 
-def upload_file(file, destination, remove=True):
-    ''' file example: half_hour_startAt_2024-07-22_17-18-42_rungTouch.csv
+def upload_file_helper(file, destination, remove=True):
+    ''' Uploads the file to the server and removes it if successful.
+        file example: half_hour_startAt_2024-07-22_17-18-42_rungTouch.csv
         destination example: ~/J_tower/touch_digital/.
     '''
     result = subprocess.run(["scp", file, f"jimmy.zhong@marvin.wustl.edu:{destination}"])
-    # Check if the upload was successful
     if result.returncode == 0:
         print(f"File {file} uploaded successfully to {destination}.")
         if remove:
@@ -28,6 +29,11 @@ def upload_file(file, destination, remove=True):
             print(f"File {file} removed successfully.")
     else:
         print(f"Failed to upload {file}.")
+
+def upload_file(file, destination, remove=True):
+    ''' Records a video and starts an upload in a separate thread while continuing recording. '''
+    upload_thread = threading.Thread(target=upload_file_helper, args=(file, destination))
+    upload_thread.start()
 
 MPR121_SOFTRESET = 0x80
 MPR121_ECR = 0x5E

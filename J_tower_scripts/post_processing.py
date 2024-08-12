@@ -9,15 +9,15 @@ import numpy as np
 
 fps = 50
 video_cut_buffer = 2 # 2 seconds
-ladderpi_name = "ladderpi3"
 
-video_path = "/hlabhome/jimmy.zhong/J_tower/videos"
+cage = "cage3"
+root = f"/media/bs001r/watchtower_tmp/{cage}"
+video_path = f"{root}/videos"
 vid_postfix = ".h264"
-video_ts_path = "/hlabhome/jimmy.zhong/J_tower/video_timestamps"
+video_ts_path = f"{root}/video_timestamps"
 ts_postfix = "_sync_timestamp.csv"
-ladder_csv_prefix = f"/hlabhome/jimmy.zhong/J_tower/touch_digital/{ladderpi_name}_startAt_"
+ladder_csv_prefix = f"{root}/touch_digital/{cage}-ladder_startAt_"
 ladder_csv_postfix = "_digital.csv"
-mouse_name = "test"
 
 def find_ranges(arr):
     ranges = []
@@ -79,9 +79,9 @@ def get_sample_range(csv_file, sync_col=1, print_start_range_diff = False):
         abnormality = 0
         for i in range(len(start_ranges) - 1):
             interval = start_ranges[i + 1] - start_ranges[i]
-            if interval != 500 and interval != 10001:
+            if interval != 600 and interval != 10000:
                 diff.append(interval)
-                abnormality += min(abs(interval - 500), abs(interval - 10001))
+                abnormality += min(abs(interval - 600), abs(interval - 10000))
         print(diff, "abnormality: ", abnormality)
     return start_ranges
 
@@ -153,20 +153,21 @@ def get_frame_cut(rungTouch_arr, camera):
     touch_frames = list(set(rungTouch_arr[camera][touched]))
     touch_frames.sort()
     frame_range = range_grouping(touch_frames, grace = 3*fps)
-    cut_range = [x for x in frame_range if x[1] - x[0] > 0.1*fps]
+    cut_range = [x for x in frame_range if x[1] - x[0] > 0.05*fps] # assume a minimum cross time of 0.05s
     return cut_range
 
 def cut_cross_clips(ts, rungTouch_arr, camera):
     cuts = get_frame_cut(rungTouch_arr, f'frame_{camera}')
     vid = ts.replace(video_ts_path, video_path).replace(ts_postfix, vid_postfix)
     videos_frames = extract_frames(vid, cuts)
-    print(f"done extracting frame for video: {vid.strip(video_path)}")
-    v_folder = f'cross_clips/{camera}/{time}'
+    v_folder = f'{root}/cross_clips/{camera}'
+    print(vid)
+    print(f"done extracting frame for video: {vid.strip(video_path)}, and outputting into {v_folder}")
     os.makedirs(v_folder, exist_ok=True)
     counter = 0
     for cross, v_frames in videos_frames.items():
         print(cross)
-        fname = f'{v_folder}/{mouse_name}_{camera}_startAt{time}_frame{cross[0]}-{cross[1]}.mp4'
+        fname = f'{v_folder}/{cage}_{camera}_startAt{time}_frame{cross[0]}-{cross[1]}.mp4'
         if counter % 33 == 0:
             print(f"writing the {counter}th video:", fname)
         out_v = cv2.VideoWriter(fname, cv2.VideoWriter_fourcc(*'mp4v'), fps, (v_frames[0].shape[1], v_frames[0].shape[0]))
@@ -175,7 +176,7 @@ def cut_cross_clips(ts, rungTouch_arr, camera):
             out_v.write(frame)
         out_v.release()
 
-time = "2024-07-31_16-43-18"
+time = "2024-08-12_00-44-49"
 rungTouch_file = f"{ladder_csv_prefix}{time}{ladder_csv_postfix}"
 camera_timestamps = find_files_within_time_range(video_ts_path, time)
 
@@ -191,8 +192,89 @@ cut_cross_clips(camera_2_ts, rungTouch_arr, "camera2")
 a = rungTouch_arr['touch_0x5A']
 b = rungTouch_arr['touch_0x5B']
 touched = ((a > 0) & (a < 2000)) | ((b > 0) & (b < 2000))
+crosses = range_grouping(rungTouch_arr['sample_idx'][touched], grace = 200) # 0.2s air time allowance
+valid_crosses = []
+for c in crosses:
+    start, end = c
+    for state in rungTouch_arr['beam_state'][start:end]:
+        # I used binary to represent beam state; left, middle, right are 1, 2, 4 respetively.
+        # 2, 3, 6, 7 are all possible values where the middle beam is broken
+        middle_beam_broken = [2, 3, 6, 7]
+        if state in middle_beam_broken:
+            valid_crosses.append(c)
+            break
+
+def get_cross_frames(cross, camera, rungTouch_arr):
+    buf = video_cut_buffer * fps
+    frame_start = rungTouch_arr[f"frame_{camera}"][cross[0]]
+    frame_end = rungTouch_arr[f"frame_{camera}"][cross[1]]
+    cut_start = max(frame_start - buf, 1)
+    cut_end = frame_end + buf # it's ok to go over the video limit, will deal with that later
+    return (cut_start, cut_end)
+
+cross_frames = [get_cross_frames(cross, "camera1", rungTouch_arr) for cross in valid_crosses]
+cut_dicts = [{c:[c[1] - c[0] - 1, []]} for c in cross_frames] # second empty list is to hold the frames
+
+def extract_frames(v_filename, cross_frames):
+    video = cv2.VideoCapture(v_filename)
+    frame_num = 0
+    while len(cut_dicts) > 0:
+        frame_num += 1
+        if counter % 1000 == 0:
+            print(counter)
+        ret, frame = video.read()
+        if not ret:
+            break
+        frames_this_v.append(np.array(frame))
+
+    for i in range(end_frame + 1):
+        ret, frame = video.read()
+        if not ret:
+            videos_frames[frames_of_crosses[-1]] = frames_this_v
+            break # end of video file
+        for cross in f_crosses:
+            s, e = cross # start, end
+            if i < max(s - buf, 1):
+                break
+            elif i < e + buf:
+                frames_this_v.append(frame)
+            else:
+                f_crosses.remove(cross)
+                videos_frames[cross] = frames_this_v
+                frames_this_v = []
+    video.release()
+    del frames_this_v # free up memory
+    return videos_frames
+
+def cut_cross_clips(ts, rungTouch_arr, camera):
+    cuts = get_frame_cut(rungTouch_arr, f'frame_{camera}')
+    vid = ts.replace(video_ts_path, video_path).replace(ts_postfix, vid_postfix)
+    videos_frames = extract_frames(vid, cuts)
+    v_folder = f'{root}/cross_clips/{camera}'
+    print(vid)
+    print(f"done extracting frame for video: {vid.strip(video_path)}, and outputting into {v_folder}")
+    os.makedirs(v_folder, exist_ok=True)
+    counter = 0
+    for cross, v_frames in videos_frames.items():
+        print(cross)
+        fname = f'{v_folder}/{cage}_{camera}_startAt{time}_frame{cross[0]}-{cross[1]}.mp4'
+        if counter % 33 == 0:
+            print(f"writing the {counter}th video:", fname)
+        out_v = cv2.VideoWriter(fname, cv2.VideoWriter_fourcc(*'mp4v'), fps, (v_frames[0].shape[1], v_frames[0].shape[0]))
+        counter += 1
+        for frame in v_frames:
+            out_v.write(frame)
+        out_v.release()
+
+
+for cut_dict in cut_dicts:
+
+
+
+
 tmp = rungTouch_arr[touched, ]
 tmp[::500]
+
 
 
 video = cv2.VideoCapture("/hlabhome/jimmy.zhong/J_tower/videos/camerapi1_2024-07-31_16-43-18.h264")

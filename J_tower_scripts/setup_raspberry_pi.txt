@@ -8,39 +8,79 @@ sudo raspi-config # change the keyboard option to US keyboard
 ssh-keygen -t rsa -b 2048
 ssh-copy-id jimmy.zhong@marvin.wustl.edu
 
-
 ### ladder pi only
 # Enable i2c communicate
 sudo raspi-config => navigate to "Interfacing Options". Select I2C and enable it.
-
-sudo i2cdetect -y 1 => make sure you see both 5A and 5B
 
 # Jack up the clockrate for the i2c communication
 sudo nano /boot/firmware/config.txt
 set the I2C clock rate to 400 kHz (which is faster than the default 100 kHz), add or modify the following line:
 dtparam=i2c_arm=on,i2c_arm_baudrate=400000
 
-
+sudo i2cdetect -y 1 => make sure you see both 5A and 5B
 
 ## to do the same thing in Windows powershell:
-$username = "jimmy.zhong"
-$server = "marvin.wustl.edu"
 $pubkeypath = "$env:USERPROFILE\.ssh\id_rsa.pub"
 $pubkey = Get-Content $pubkeypath
 
+ssh jimmy.zhong@marvin.wustl.edu "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
+ssh cage1-ladder@cage1-ladder "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
+ssh cage2-ladder@cage2-ladder "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
+ssh cage3-ladder@cage3-ladder "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
 ssh cage1-camera1@cage1-camera1 "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
-
-for f in $(ls video_timestamps/*.h264); do
-ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of default=nokey=1:noprint_wrappers=1 $f
-done
-
-cage_name=c
-age3
-for f in cross_clips touch_digital videos video_timestamps; do
-mkdir ${cage_name}/$f
-done
+ssh cage2-camera1@cage2-camera1 "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
+ssh cage3-camera1@cage3-camera1 "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
+ssh cage1-camera2@cage1-camera2 "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
+ssh cage2-camera2@cage2-camera2 "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
+ssh cage3-camera2@cage3-camera2 "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
 
 scp -r J_tower_scripts cage1-ladder@cage1-ladder:~/Desktop
 scp -r J_tower_scripts cage2-ladder@cage2-ladder:~/Desktop
 scp -r J_tower_scripts cage3-ladder@cage3-ladder:~/Desktop
+scp -r J_tower_scripts cage1-camera1@cage1-camera1:~/Desktop
+scp -r J_tower_scripts cage2-camera1@cage2-camera1:~/Desktop
+scp -r J_tower_scripts cage3-camera1@cage3-camera1:~/Desktop
+scp -r J_tower_scripts cage1-camera2@cage1-camera2:~/Desktop
+scp -r J_tower_scripts cage2-camera2@cage2-camera2:~/Desktop
+scp -r J_tower_scripts cage3-camera2@cage3-camera2:~/Desktop
+
+## creating folders in the bs001r/watchtower_tmp
+for cage_name in cage1 cage2 cage3; do
+mkdir ${cage_name}
+for f in cross_clips touch_digital videos video_timestamps; do
+mkdir ${cage_name}/$f
+done
+done
+
+## to count frames in a video
+ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of default=nokey=1:noprint_wrappers=1 $f
+
+## to stream video remotely
+libcamera-vid --framerate 60 --awbgains 1,1.5 -o focus.h264 -t 1000; scp focus.h264 jimmy.zhong@marvin.wustl.edu:/media/bs001r/watchtower_tmp/RCC00015
+
+
+python3
+from picamera2 import Picamera2
+from picamera2.encoders import H264Encoder
+import time
+from auto_utils import get_hostname, get_str_now, upload_file
+
+frame_rate = 60 # fps
+picam2 = Picamera2()
+config = picam2.create_video_configuration()
+frame_duration_limit = 1000000 // frame_rate
+config["controls"]["FrameDurationLimits"] = (frame_duration_limit, frame_duration_limit)
+config["controls"]["ColourGains"] = (1.0, 1.5)
+config["controls"]["ExposureTime"] = 2000
+picam2.configure(config)
+encoder = H264Encoder(bitrate=10000000)
+
+picam2.start_recording(encoder, "test.h264")
+time.sleep(3)
+picam2.stop_recording()
+exit()
+
+scp test.h264 jimmy.zhong@marvin.wustl.edu:/media/bs001r/watchtower_tmp/RCC00015
+
+
 

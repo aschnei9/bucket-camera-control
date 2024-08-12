@@ -19,9 +19,15 @@ def upload_file(file, destination, remove=True):
     ''' file example: half_hour_startAt_2024-07-22_17-18-42_rungTouch.csv
         destination example: ~/J_tower/touch_digital/.
     '''
-    subprocess.Popen(["rsync","-avz","-e",'\"ssh\"', file, f"jimmy.zhong@marvin.wustl.edu:{destination}"])
-    if remove:
-        subprocess.Popen(["rm", file])
+    result = subprocess.run(["scp", file, f"jimmy.zhong@marvin.wustl.edu:{destination}"])
+    # Check if the upload was successful
+    if result.returncode == 0:
+        print(f"File {file} uploaded successfully to {destination}.")
+        if remove:
+            subprocess.run(["rm", file])
+            print(f"File {file} removed successfully.")
+    else:
+        print(f"Failed to upload {file}.")
 
 MPR121_SOFTRESET = 0x80
 MPR121_ECR = 0x5E

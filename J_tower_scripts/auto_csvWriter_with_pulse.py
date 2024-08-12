@@ -15,13 +15,13 @@ start_pin = 20
 
 device = get_hostname()
 cage_num = device.split("-")[0]
-upload_root = f"/hlabhome/jimmy.zhong/J_tower/{cage_num}"
+upload_root = f"/media/bs001r/watchtower_tmp/{cage_num}"
 print(f"I am {device}, and I will upload my csv to {upload_root}")
 
 reset_mpr121(0x5B)
-validate_rungs(0x5B, "B")
+# validate_rungs(0x5B, "B")
 reset_mpr121(0x5A)
-validate_rungs(0x5A, "A")
+# validate_rungs(0x5A, "A")
 print("MPR121 reset to desired settings.")
 
 '''
@@ -72,16 +72,22 @@ GPIO.setup(beam_left, GPIO.IN, pull_up_down=GPIO.PUD_DOWN)
 GPIO.setup(beam_middle, GPIO.IN, pull_up_down=GPIO.PUD_DOWN)
 GPIO.setup(beam_right, GPIO.IN, pull_up_down=GPIO.PUD_DOWN)
 
-# validate_beams
-for GPIO_pin, position in zip([beam_left, beam_middle, beam_right], ["left", "middle", "right"]):
-    input(f"block the {position} beam. Press Enter when done")
-    while True:
-        if GPIO.input(GPIO_pin) == 0:
-            print(f"I didn't sense the {position} beam blocked, try again...")
-            continue
-        else:
-            print(f"The {position} beam broken, good!!!")
-            break
+try:
+    # validate_beams
+    for GPIO_pin, position in zip([beam_left, beam_middle, beam_right], ["left", "middle", "right"]):
+        while True:
+            input(f"block the {position} beam. Press Enter when done")
+            if GPIO.input(GPIO_pin) == 0:
+                print(f"I didn't sense the {position} beam blocked, try again...")
+                print(f"3 beams I sensed are: {GPIO.input(beam_left)}, {GPIO.input(beam_middle)}, {GPIO.input(beam_right)}")
+                continue
+            else:
+                print(f"The {position} beam broken, good!!!")
+                break
+except KeyboardInterrupt:
+    GPIO.cleanup()
+    print("GPIO cleanup done.")
+    exit(1)
 print("Beam validation completed successfully.")
 
 i2c_bus = SMBus()
@@ -94,10 +100,10 @@ try:
     while True:
         time.sleep(1)
         start_status = GPIO.input(start_pin)
-        if wait_count < 5:
-            wait_count += 1
-            print(f"waiting, start_pin is {start_pin}, status: {start_status}")
-        if True: # start_status == 1:
+        wait_count += 1
+        if wait_count < 30 and (wait_count%5==0):
+            print(f"waiting, start_pin status: {start_status}, light_pin status: {GPIO.input(light_pin)}, sync_pin status: {GPIO.input(sync_pin)}")
+        if start_status == 1:
             wait_count = 0
             local_time = time.localtime(time.time())
             now = get_str_now()

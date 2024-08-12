@@ -5,7 +5,7 @@ from picamera2 import Picamera2
 from picamera2.encoders import H264Encoder
 from auto_utils import get_hostname, get_str_now, upload_file
 
-frame_rate = 50 # fps
+frame_rate = 60 # fps
 start_pin = 20
 sync_pin = 21
 this_frame_ts = -1
@@ -47,6 +47,7 @@ picam2 = Picamera2()
 config = picam2.create_video_configuration()
 frame_duration_limit = 1000000 // frame_rate
 config["controls"]["FrameDurationLimits"] = (frame_duration_limit, frame_duration_limit)
+config["controls"]["ColourGains"] = (1.0, 1.5)
 picam2.configure(config)
 encoder = H264Encoder(bitrate=10000000)
 
@@ -54,7 +55,7 @@ print(f"waiting for the start signal at pin {start_pin}")
 
 device = get_hostname()
 cage_num = device.split("-")[0]
-upload_root = f"/hlabhome/jimmy.zhong/J_tower/{cage_num}"
+upload_root = f"/media/bs001r/watchtower_tmp/{cage_num}"
 print(f"I am {device}, and I will upload my videos to {upload_root}")
 
 wait_count = 0

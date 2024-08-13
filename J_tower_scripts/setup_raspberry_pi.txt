@@ -82,5 +82,21 @@ exit()
 
 scp test.h264 jimmy.zhong@marvin.wustl.edu:/media/bs001r/watchtower_tmp/RCC00015
 
+python3 ~/Desktop/J_tower_scripts/auto_recording_with_pulse.py
+python3 ~/Desktop/J_tower_scripts/auto_csvWriter_with_pulse.py
 
+cage1:
+ladder : 128.252.128.145
+camera1 : 128.252.76.131
+camera2 : 128.252.76.136
+
+cage2:
+ladder : 128.252.128.98
+camera1 : 128.252.76.106
+camera2 : 128.252.76.204
+
+cage3
+ladder : 128.252.76.28
+camera1 : 128.252.128.63
+camera2 : 128.252.76.16
 

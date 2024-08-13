@@ -63,9 +63,13 @@ try:
     while True:
         time.sleep(1)
         start_status = GPIO.input(start_pin)
-        if wait_count < 5:
-            wait_count += 1
-            print(f"waiting, start_pin is {start_pin}, status: {start_status}")
+        wait_count += 1
+        if wait_count < 30:
+            if wait_count%6 == 0:
+                print(f"waiting, now is {get_str_now()}, start_pin status: {start_status}")
+        else:
+            if wait_count%60 == 0:
+                print(f"waiting, now is {get_str_now()}, start_pin status: {start_status}")
         if start_status == 1:
             wait_count = 0
             now = get_str_now()

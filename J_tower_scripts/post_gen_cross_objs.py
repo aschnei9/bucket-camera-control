@@ -12,12 +12,6 @@ def initialized_variables(cage):
     video_ts_path = f"{root}/video_timestamps"
     ladder_csv_prefix = f"{root}/touch_digital/{cage}-ladder_startAt_"
 
-def get_start_end_datetime(rungTouch_file):
-    start_time = rungTouch_file.strip(ladder_csv_prefix).strip(ladder_csv_postfix)
-    start_datetime = datetime.strptime(start_time, "%Y-%m-%d_%H-%M-%S")
-    end_datetime = start_datetime + timedelta(minutes=30)
-    return start_datetime, end_datetime
-
 def get_mean(phase_touches, antiphase_touches, s_idx, e_idx):
     all_touch_tuples = flatten(phase_touches[s_idx:e_idx] + antiphase_touches[s_idx:e_idx])
     total = sum([x[0] + x[1] for x in all_touch_tuples])
@@ -59,7 +53,9 @@ def get_rungTouch_interval(decimal_list):
 
 def generate_cross_obj(rungTouch_file, cage):
     initialized_variables(cage)
-    start_datetime, end_datetime = get_start_end_datetime(rungTouch_file)
+    start_time = rungTouch_file.replace(ladder_csv_prefix, "").replace(ladder_csv_postfix, "")
+    start_datetime = datetime.strptime(start_time, "%Y-%m-%d_%H-%M-%S")
+    end_datetime = start_datetime + timedelta(minutes=30)
     rungTouch_arr = create_align_matrix(rungTouch_file)
     start_str = start_datetime.strftime('%Y-%m-%d_%H-%M-%S')
     end_str = end_datetime.strftime('%Y-%m-%d_%H-%M-%S')
@@ -70,8 +66,7 @@ def generate_cross_obj(rungTouch_file, cage):
         "end_date_time": end_datetime,
         "valid_crosses" : [] # a list of cross dictionaries
         }
-    time = rungTouch_file.strip(ladder_csv_prefix).strip(ladder_csv_postfix)
-    camera_timestamps = find_files_within_time_range(video_ts_path, time)
+    camera_timestamps = find_files_within_time_range(video_ts_path, start_time)
     print(camera_timestamps)
     assert len(camera_timestamps) <= 2, f"I have too much videos: {camera_timestamps}, \n I should only have 2"
     for ts in camera_timestamps:

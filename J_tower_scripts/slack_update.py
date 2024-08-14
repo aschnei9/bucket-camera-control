@@ -36,16 +36,18 @@ def main():
     global msg
     cages = ["cage1","cage2","cage3"]
     for cage in cages:
-        last_digital_f = get_recent_files(f"{base}/{cage}/touch_digital")
+        digi_folder = f"{base}/{cage}/touch_digital"
+        last_digital_f = get_recent_files(digi_folder)
+        print(last_digital_f)
         if last_digital_f != 1:
-            cross_obj = generate_cross_obj(last_digital_f)
+            cross_obj = generate_cross_obj(f"{digi_folder}/{last_digital_f}", cage)
             valid_crosses = cross_obj['valid_crosses']
             msg += last_digital_f
             msg += f"\t video on 0x5B side (camera1) : {cross_obj['video_0x5B_exist'].split('/')[-1]} \n"
             msg += f"\t video on 0x5A side (camera2) : {cross_obj['video_0x5A_exist'].split('/')[-1]} \n"
-            msg += f"\t {len(valid_crosses)} croses. Durations were: {[c["cross_duration"] for c in valid_crosses]} \n"
+            msg += f"\t {len(valid_crosses)} croses. Durations were: {[c['cross_duration'] for c in valid_crosses]} \n"
             for device in ["touch_0x5A", "touch_0x5B", "beam_state", "light_state", "sync_signal"]:
-                msg += f"\t {device} was activated for {cross_obj[f"{device}_activate_seconds"]} seconds"
+                msg += f"\t {device} was activated for {cross_obj[f'{device}_activate_seconds']} seconds"
     print(msg)
     send_slack_message(msg)
 

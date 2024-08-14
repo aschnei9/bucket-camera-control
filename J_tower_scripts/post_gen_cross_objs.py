@@ -75,9 +75,9 @@ def generate_cross_obj(rungTouch_file, cage):
             if camera in ts:
                 sync_broken, rungTouch_arr = align_to_video(rungTouch_arr, rungTouch_file, ts_full_path, camera)
                 if sync_broken:
-                    save_obj["video_0x5B_exist"] = "sync_broken"
+                    save_obj[side] = "sync_broken"
                 else:
-                    save_obj["video_0x5B_exist"] = ts_full_path
+                    save_obj[side] = ts_full_path
     for info_tuple in [("touch_0x5A", num_rungs), ("touch_0x5B", num_rungs),
                        ("beam_state", 3), ("light_state", 1), ("sync_signal", 1)]:
         device, num_sensors = info_tuple

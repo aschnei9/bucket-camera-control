@@ -6,8 +6,6 @@ from post_processing_utils import *
 from post_gen_cross_objs import generate_cross_obj
 
 base = "/media/bs001r/watchtower_tmp"
-current_time = time.time()
-msg = f"At {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(current_time))}, in the past 30 mins, I have:\n"
 done_list = []
 
 def get_recent_files(folder_path):
@@ -25,13 +23,14 @@ def get_recent_files(folder_path):
         msg += f"At {folder_path} I expect 1 digital csv file, but I got {new_files} \n"
         return 1 # error status
 
-def send_slack_message(msg):
-    payload = '{"text" : "This is for Jimmy testing (using this dead channel): %s"}' % msg
+def send_slack_message():
+    global msg
     # got this from https://api.slack.com/apps/A07GQSBE7GU/incoming-webhooks?
     # api.slack -> features -> incoming webhooks
     response = requests.post("https://hooks.slack.com/services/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",
-            data = payload)
+            data = '{"text" : "%s"}' % msg)
     print(response.text)
+    msg = ''
 
 def main():
     global msg
@@ -50,6 +49,7 @@ def main():
             print(last_digital_f)
             time.sleep(3) # make sure that the timestamp file is uploaded
             cross_obj = generate_cross_obj(f"{digi_folder}/{last_digital_f}", cage)
+            print(cross_obj)
             valid_crosses = cross_obj['valid_crosses']
             msg += last_digital_f
             for var in ['video_0x5A_exist', 'video_0x5B_exist']:
@@ -65,21 +65,22 @@ def main():
                 msg += f"\t {device} was activated for {cross_obj[f'{device}_activate_seconds']} seconds \n"
     msg += " \n --------------------------- \n "
     print(msg)
-    send_slack_message(msg)
+    send_slack_message()
 
-if __name__ == "__main__":
-    while True:
-        main()
-        time.sleep(3) # wake up every 10 mins
+while True:
+    current_time = time.time()
+    msg = f"At {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(current_time))}, in the past 30 mins, I have:\n"
+    main()
+    time.sleep(20 * 60) # wake up every 10 mins
 
-# from post_processing_utils import *
-# from post_gen_cross_objs import generate_cross_obj
-# cages = ["cage1","cage2","cage3"]
-# for cage in cages:
-#     digi_files = glob.glob(f"/media/bs001r/watchtower_tmp/{cage}/touch_digital/*.csv")
-#     print(digi_files[:5])
-#     digi_files.sort()
-#     for f in digi_files:
-#         print(f, cage)
-#         generate_cross_obj(f, cage)
+from post_processing_utils import *
+from post_gen_cross_objs import generate_cross_obj
+cages = ["cage1","cage2","cage3"]
+for cage in cages:
+    digi_files = glob.glob(f"/media/bs001r/watchtower_tmp/{cage}/touch_digital/*.csv")
+    print(digi_files[:5])
+    digi_files.sort()
+    for f in digi_files:
+        print(f, cage)
+        generate_cross_obj(f, cage)
 

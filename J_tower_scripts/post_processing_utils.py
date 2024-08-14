@@ -107,25 +107,21 @@ def create_align_matrix(rungTouch_file):
     rungTouch_arr['light_state'] = tmp[5].astype("int")
     return rungTouch_arr
 
-def align_samples(rungTouch_file, camera_1_ts, camera_2_ts):
-    rungTouch_arr = create_align_matrix(rungTouch_file)
-    # get_sample_range(x, print_start_range_diff = True)
-    sync_epoch = [get_sample_range(x, print_start_range_diff = True) for x in [rungTouch_file, camera_1_ts, camera_2_ts]]
-    sync_pulse_num = [len(x) for x in sync_epoch]
-    assert len(set(sync_pulse_num)) == 1, f"The number of recorded sync pulse should be same in all devices, but I have {sync_pulse_num}"
-    rungTouch_arr = match_frames(rungTouch_arr, np.array(sync_epoch).T)
-    return rungTouch_arr
-
 def align_to_video(rungTouch_arr, rungTouch_file, camera_ts, camera): # camera should be "camera1" or "camera2"
+    sync_broken = 0
     sync_epoch = [get_sample_range(x, print_start_range_diff = True) for x in [rungTouch_file, camera_ts]]
     sync_pulse_num = [len(x) for x in sync_epoch]
-    assert len(set(sync_pulse_num)) == 1, f"The number of recorded sync pulse should be same in all devices, but I have {sync_pulse_num}"
+    if len(set(sync_pulse_num)) != 1:
+        # The number of recorded sync pulses are different between devices, needs further correction!
+        sync_broken = 1
+        print(f"The number of recorded sync pulse should be same in all devices, but I have {sync_pulse_num}")
+        return sync_broken, rungTouch_arr
     sync_mat = np.array(sync_epoch).T
     for i in range(len(sync_mat) - 1):
         sample_range = np.arange(sync_mat[i][0], sync_mat[i+1][0] + 1)
         cam_frame_range = np.linspace(sync_mat[i][1], sync_mat[i+1][1], len(sample_range))
         rungTouch_arr[f'frame_{camera}'][sample_range] = cam_frame_range
-    return rungTouch_arr
+    return sync_broken, rungTouch_arr
 
 def get_activate_time(rungTouch_arr, col = "touch_0x5A", num_sensors = 10):
     t = rungTouch_arr[col]
@@ -146,14 +142,24 @@ def get_valid_crosses(rungTouch_arr):
     valid_crosses = []
     for c in crosses:
         start, end = c
+        end = end - 1 # indexing
         for state in rungTouch_arr['beam_state'][start:end]:
             # I used binary to represent beam state; left, middle, right are 1, 2, 4 respetively.
             # 2, 3, 6, 7 are all possible values where the middle beam is broken
             middle_beam_broken = [2, 3, 6, 7]
             if state in middle_beam_broken:
-                valid_crosses.append(c)
+                valid_crosses.append((start, end))
                 break
     return valid_crosses
 
 def flatten(list_of_lists):
     return [item for sublist in list_of_lists for item in sublist]
+
+# def align_samples(rungTouch_file, camera_1_ts, camera_2_ts):
+#     rungTouch_arr = create_align_matrix(rungTouch_file)
+#     # get_sample_range(x, print_start_range_diff = True)
+#     sync_epoch = [get_sample_range(x, print_start_range_diff = True) for x in [rungTouch_file, camera_1_ts, camera_2_ts]]
+#     sync_pulse_num = [len(x) for x in sync_epoch]
+#     assert len(set(sync_pulse_num)) == 1, f"The number of recorded sync pulse should be same in all devices, but I have {sync_pulse_num}"
+#     rungTouch_arr = match_frames(rungTouch_arr, np.array(sync_epoch).T)
+#     return rungTouch_arr

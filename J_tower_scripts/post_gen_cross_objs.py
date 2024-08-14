@@ -71,12 +71,13 @@ def generate_cross_obj(rungTouch_file, cage):
     assert len(camera_timestamps) <= 2, f"I have too much videos: {camera_timestamps}, \n I should only have 2"
     for ts in camera_timestamps:
         ts_full_path = f"{video_ts_path}/{ts}"
-        if "camera1" in ts:
-            save_obj["video_0x5B_exist"] = ts_full_path
-            rungTouch_arr = align_to_video(rungTouch_arr, rungTouch_file, ts_full_path, "camera1")
-        if "camera2" in ts:
-            save_obj["video_0x5A_exist"] = ts_full_path
-            rungTouch_arr = align_to_video(rungTouch_arr, rungTouch_file, ts_full_path, "camera2")
+        for camera, side in zip(["camera1", "camera2"], ["video_0x5B_exist", "video_0x5A_exist"]):
+            if camera in ts:
+                sync_broken, rungTouch_arr = align_to_video(rungTouch_arr, rungTouch_file, ts_full_path, camera)
+                if sync_broken:
+                    save_obj["video_0x5B_exist"] = "sync_broken"
+                else:
+                    save_obj["video_0x5B_exist"] = ts_full_path
     for info_tuple in [("touch_0x5A", num_rungs), ("touch_0x5B", num_rungs),
                        ("beam_state", 3), ("light_state", 1), ("sync_signal", 1)]:
         device, num_sensors = info_tuple
@@ -99,6 +100,7 @@ def generate_cross_obj(rungTouch_file, cage):
 		}
         if save_obj['video_0x5B_exist']:
             cross_dict["camera1_frame_start"] = rungTouch_arr["frame_camera1"][s]
+            print(len(rungTouch_arr["frame_camera1"]), rungTouch_arr.shape)
             cross_dict["camera1_frame_end"] = rungTouch_arr["frame_camera1"][e]
         if save_obj['video_0x5A_exist']:
             cross_dict["camera2_frame_start"] = rungTouch_arr["frame_camera2"][s]
@@ -110,4 +112,5 @@ def generate_cross_obj(rungTouch_file, cage):
     print(f"done generating rungTouch obj of {obj_fname}. It has {len(save_obj['valid_crosses'])} crosses")
     return save_obj
 
-# tmp = generate_cross_obj(rungTouch_file, cage)
+# cage = "cage3"
+# tmp = generate_cross_obj(f"/media/bs001r/watchtower_tmp/{cage}/touch_digital/cage3-ladder_startAt_2024-08-14_01-52-03_digital.csv", cage)

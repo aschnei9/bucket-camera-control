@@ -112,5 +112,5 @@ def generate_cross_obj(rungTouch_file, cage):
     print(f"done generating rungTouch obj of {obj_fname}. It has {len(save_obj['valid_crosses'])} crosses")
     return save_obj
 
-# cage = "cage3"
-# tmp = generate_cross_obj(f"/media/bs001r/watchtower_tmp/{cage}/touch_digital/cage3-ladder_startAt_2024-08-14_01-52-03_digital.csv", cage)
+cage = "cage1"
+tmp = generate_cross_obj(f"/media/bs001r/watchtower_tmp/{cage}/touch_digital/cage1-ladder_startAt_2024-08-12_14-37-15_digital.csv", cage)

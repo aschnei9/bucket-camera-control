@@ -138,8 +138,10 @@ def get_activate_time(rungTouch_arr, col = "touch_0x5A", num_sensors = 10):
 
 def get_valid_crosses(rungTouch_arr):
     touched = ((rungTouch_arr['touch_0x5A'] > 0) & (rungTouch_arr['touch_0x5A'] < 2000)) | ((rungTouch_arr['touch_0x5B'] > 0) & (rungTouch_arr['touch_0x5B'] < 2000))
-    crosses = range_grouping(rungTouch_arr['sample_idx'][touched], grace = 200) # 0.2s air time allowance
     valid_crosses = []
+    if sum(touched) == 0:
+        return valid_crosses
+    crosses = range_grouping(rungTouch_arr['sample_idx'][touched], grace = 200) # 0.2s air time allowance
     for c in crosses:
         start, end = c
         end = end - 1 # indexing

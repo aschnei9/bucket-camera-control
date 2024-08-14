@@ -27,26 +27,28 @@ def get_recent_files(folder_path):
 
 def send_slack_message(msg):
     payload = '{"text" : "This is for Jimmy testing (using this dead channel): %s"}' % msg
-    response = requests.post("https://hooks.slack.com/services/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",
+    # got this from https://api.slack.com/apps/A07GQSBE7GU/incoming-webhooks?
+    # api.slack -> features -> incoming webhooks
+    response = requests.post("https://hooks.slack.com/services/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",
             data = payload)
     print(response.text)
 
 def main():
     global msg
     global done_list
-    print(done_list)
+    print(len(done_list))
     cages = ["cage1","cage2","cage3"]
     for cage in cages:
         digi_folder = f"{base}/{cage}/touch_digital"
         last_digital_f = get_recent_files(digi_folder)
-        if last_digital_f in done_list:
-            print(f"I have done {last_digital_f}, don't do anything")
-            continue
-        else:
-            done_list += last_digital_f
-        print(last_digital_f)
-        time.sleep(3) # make sure that the timestamp file is uploaded
         if last_digital_f != 1:
+            if last_digital_f in done_list:
+                print(f"I have done {last_digital_f}, don't do anything")
+                continue
+            else:
+                done_list.append(last_digital_f)
+            print(last_digital_f)
+            time.sleep(3) # make sure that the timestamp file is uploaded
             cross_obj = generate_cross_obj(f"{digi_folder}/{last_digital_f}", cage)
             valid_crosses = cross_obj['valid_crosses']
             msg += last_digital_f
@@ -68,4 +70,16 @@ def main():
 if __name__ == "__main__":
     while True:
         main()
-        time.sleep(10 * 60) # wake up every 10 mins
+        time.sleep(3) # wake up every 10 mins
+
+# from post_processing_utils import *
+# from post_gen_cross_objs import generate_cross_obj
+# cages = ["cage1","cage2","cage3"]
+# for cage in cages:
+#     digi_files = glob.glob(f"/media/bs001r/watchtower_tmp/{cage}/touch_digital/*.csv")
+#     print(digi_files[:5])
+#     digi_files.sort()
+#     for f in digi_files:
+#         print(f, cage)
+#         generate_cross_obj(f, cage)
+

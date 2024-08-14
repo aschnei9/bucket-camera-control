@@ -3,9 +3,14 @@ from datetime import datetime, timedelta
 import numpy as np
 import pickle
 
-num_rungs = 10
-time = "2024-08-12_14-06-55"
-rungTouch_file = f"{ladder_csv_prefix}{time}{ladder_csv_postfix}"
+root, video_path, video_ts_path, ladder_csv_prefix = None, None, None, None # needs to know which cage
+
+def initialized_variables(cage):
+    global root, video_path, video_ts_path, ladder_csv_prefix
+    root = f"/media/bs001r/watchtower_tmp/{cage}"
+    video_path = f"{root}/videos"
+    video_ts_path = f"{root}/video_timestamps"
+    ladder_csv_prefix = f"{root}/touch_digital/{cage}-ladder_startAt_"
 
 def get_start_end_datetime(rungTouch_file):
     start_time = rungTouch_file.strip(ladder_csv_prefix).strip(ladder_csv_postfix)
@@ -52,7 +57,8 @@ def get_rungTouch_interval(decimal_list):
     touch_intervals = [find_ranges(rung) for rung in recovered_touch]
     return touch_intervals
 
-def generate_cross_obj(rungTouch_file):
+def generate_cross_obj(rungTouch_file, cage):
+    initialized_variables(cage)
     start_datetime, end_datetime = get_start_end_datetime(rungTouch_file)
     rungTouch_arr = create_align_matrix(rungTouch_file)
     start_str = start_datetime.strftime('%Y-%m-%d_%H-%M-%S')
@@ -64,16 +70,18 @@ def generate_cross_obj(rungTouch_file):
         "end_date_time": end_datetime,
         "valid_crosses" : [] # a list of cross dictionaries
         }
+    time = rungTouch_file.strip(ladder_csv_prefix).strip(ladder_csv_postfix)
     camera_timestamps = find_files_within_time_range(video_ts_path, time)
     print(camera_timestamps)
-    assert len(camera_timestamps) <= 2, "I have too much videos: {camera_timestamps}, \n I should only have 2"
+    assert len(camera_timestamps) <= 2, f"I have too much videos: {camera_timestamps}, \n I should only have 2"
     for ts in camera_timestamps:
+        ts_full_path = f"{video_ts_path}/{ts}"
         if "camera1" in ts:
-            save_obj["video_0x5B_exist"] = ts
-            rungTouch_arr = align_to_video(rungTouch_arr, rungTouch_file, ts, "camera1")
+            save_obj["video_0x5B_exist"] = ts_full_path
+            rungTouch_arr = align_to_video(rungTouch_arr, rungTouch_file, ts_full_path, "camera1")
         if "camera2" in ts:
-            save_obj["video_0x5A_exist"] = ts
-            rungTouch_arr = align_to_video(rungTouch_arr, rungTouch_file, ts, "camera2")
+            save_obj["video_0x5A_exist"] = ts_full_path
+            rungTouch_arr = align_to_video(rungTouch_arr, rungTouch_file, ts_full_path, "camera2")
     for info_tuple in [("touch_0x5A", num_rungs), ("touch_0x5B", num_rungs),
                        ("beam_state", 3), ("light_state", 1), ("sync_signal", 1)]:
         device, num_sensors = info_tuple
@@ -102,9 +110,9 @@ def generate_cross_obj(rungTouch_file):
             cross_dict["camera2_frame_end"] = rungTouch_arr["frame_camera2"][e]
         save_obj["valid_crosses"].append(cross_dict)
     obj_fname = f"{root}/cross_clips/rungTouch_{cage}_{start_str}_To_{end_str}.pkl"
-    # with open(obj_fname, 'wb') as f:
-    #     pickle.dump(save_obj, f)
-    print(f"done generating rungTouch obj of {obj_fname}. It has {len(save_obj["valid_crosses"])} crosses")
-    return rungTouch_arr
+    with open(obj_fname, 'wb') as f:
+        pickle.dump(save_obj, f)
+    print(f"done generating rungTouch obj of {obj_fname}. It has {len(save_obj['valid_crosses'])} crosses")
+    return save_obj
 
-tmp = generate_cross_obj(rungTouch_file)
+# tmp = generate_cross_obj(rungTouch_file, cage)

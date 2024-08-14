@@ -2,6 +2,7 @@
 
 import cv2
 import os
+import sys
 from post_processing_utils import *
 
 def get_cross_frames(cross, camera, rungTouch_arr):
@@ -50,6 +51,9 @@ def cut_cross_clips(ts, rungTouch_arr, camera):
     print(f"Outputting into {v_folder}")
     os.makedirs(v_folder, exist_ok=True)
     extract_frames(vid, cross_frames, camera, v_folder)
+
+
+
 
 time = "2024-08-12_14-06-55"
 rungTouch_file = f"{ladder_csv_prefix}{time}{ladder_csv_postfix}"

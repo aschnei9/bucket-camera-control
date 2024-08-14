@@ -4,16 +4,13 @@ import os
 from datetime import datetime, timedelta
 import numpy as np
 
-cage = "cage1"
+# you don't need to change these variables
 fps = 50
+vid_postfix = ".h264"
+num_rungs = 10
 video_cut_buffer = 2 # 2 seconds
 rung_sampling_Hz = 1000
-root = f"/media/bs001r/watchtower_tmp/{cage}"
-video_path = f"{root}/videos"
-vid_postfix = ".h264"
-video_ts_path = f"{root}/video_timestamps"
 ts_postfix = "_sync_timestamp.csv"
-ladder_csv_prefix = f"{root}/touch_digital/{cage}-ladder_startAt_"
 ladder_csv_postfix = "_digital.csv"
 
 def find_ranges(arr):

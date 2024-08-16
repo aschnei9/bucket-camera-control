@@ -55,7 +55,7 @@ def generate_cross_obj(rungTouch_file, cage):
     initialized_variables(cage)
     start_time = rungTouch_file.replace(ladder_csv_prefix, "").replace(ladder_csv_postfix, "")
     start_datetime = datetime.strptime(start_time, "%Y-%m-%d_%H-%M-%S")
-    end_datetime = start_datetime + timedelta(minutes=30)
+    end_datetime = start_datetime + timedelta(minutes=15)
     rungTouch_arr = create_align_matrix(rungTouch_file)
     start_str = start_datetime.strftime('%Y-%m-%d_%H-%M-%S')
     end_str = end_datetime.strftime('%Y-%m-%d_%H-%M-%S')

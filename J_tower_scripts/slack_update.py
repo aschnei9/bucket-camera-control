@@ -18,11 +18,7 @@ def get_recent_files(folder_path):
             file_mod_time = os.path.getmtime(file_path)
             if current_time - file_mod_time <= 30 * 60: # 30 minutes
                 new_files.append(filename)
-    if len(new_files) == 1:
-        return new_files[0]
-    else:
-        msg += f"At {folder_path} I expect 1 digital csv file, but I got {new_files} \n"
-        return 1 # error status
+    return new_files
 
 def send_slack_message():
     global msg
@@ -40,32 +36,32 @@ def main():
     cages = ["cage1","cage2","cage3"]
     for cage in cages:
         digi_folder = f"{base}/{cage}/touch_digital"
-        last_digital_f = get_recent_files(digi_folder)
-        if last_digital_f != 1:
-            if last_digital_f in done_list:
-                print(f"I have done {last_digital_f}, don't do anything")
-                continue
-            else:
-                done_list.append(last_digital_f)
-            print(last_digital_f)
-            time.sleep(3) # make sure that the timestamp file is uploaded
-            obj_fname, cross_obj = generate_cross_obj(f"{digi_folder}/{last_digital_f}", cage)
-            valid_crosses = cross_obj['valid_crosses']
-            light_on = cross_obj['light_state_activate_seconds']
-            msg += f"{last_digital_f}, light activated for {light_on} seconds\n"
-            for var in ['video_0x5A_exist', 'video_0x5B_exist']:
-                side = var.replace("_exist", "")
-                video = cross_obj[var]
-                if video == "sync_broken":
-                    msg += f"\t video on {side}: {video.split('/')[-1]} \n"
-                if not video:
-                    camera = "camera1" if side == "video_0x5B" else "camera2"
-                    msg += f"\n ERORR!!!!!! video on {side} is down, go check {cage}-{camera} \n"
-            msg += f"\t {len(valid_crosses)} crosses, lasted {[c['cross_duration'] for c in valid_crosses]} seconds\n"
-            for device in ["touch_0x5A", "touch_0x5B", "beam_state"]:
-                msg += f"\t {device} active for {cross_obj[f'{device}_activate_seconds']} seconds \n"
-            msg += "\n\n"
-            cut_video_from_rungTouch_obj(obj_fname, cage)
+        for last_digital_f in get_recent_files(digi_folder):
+            if last_digital_f != 1:
+                if last_digital_f in done_list:
+                    print(f"I have done {last_digital_f}, don't do anything")
+                    continue
+                else:
+                    done_list.append(last_digital_f)
+                print(last_digital_f)
+                time.sleep(3) # make sure that the timestamp file is uploaded
+                obj_fname, cross_obj = generate_cross_obj(f"{digi_folder}/{last_digital_f}", cage)
+                valid_crosses = cross_obj['valid_crosses']
+                light_on = cross_obj['light_state_activate_seconds']
+                msg += f"{last_digital_f}, light activated for {light_on} seconds\n"
+                for var in ['video_0x5A_exist', 'video_0x5B_exist']:
+                    side = var.replace("_exist", "")
+                    video = cross_obj[var]
+                    if video == "sync_broken":
+                        msg += f"\t video on {side}: {video.split('/')[-1]} \n"
+                    if not video:
+                        camera = "camera1" if side == "video_0x5B" else "camera2"
+                        msg += f"\n ERORR!!!!!! video on {side} is down, go check {cage}-{camera} \n"
+                msg += f"\t {len(valid_crosses)} crosses, lasted {[c['cross_duration'] for c in valid_crosses]} seconds\n"
+                for device in ["touch_0x5A", "touch_0x5B", "beam_state"]:
+                    msg += f"\t {device} active for {cross_obj[f'{device}_activate_seconds']} seconds \n"
+                msg += "\n\n"
+                cut_video_from_rungTouch_obj(obj_fname, cage)
     msg += " \n --------------------------- \n "
     print(msg)
     send_slack_message()

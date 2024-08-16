@@ -1,16 +1,17 @@
 import time
 import csv
+import sys
 import RPi.GPIO as GPIO
 from picamera2 import Picamera2
 from picamera2.encoders import H264Encoder
 from auto_utils import get_hostname, get_str_now
-import sys
 
 frame_rate = 60 # fps
 start_pin, sync_pin = 20, 21
 this_frame_ts = -1
 record_duration = sys.argv[1]
 
+print(record_duration)
 def get_time_stamp(request):
     global this_frame_ts
     this_frame_ts = time.time()
@@ -50,24 +51,25 @@ device = get_hostname()
 wait_count, frame_count = 0, 0
 out_csv, picam2 = None, None
 try:
-    start_status = GPIO.input(start_pin)
-    wait_count += 1
-    if wait_count < 30:
-        if wait_count%6 == 0:
-            print(f"waiting, now is {get_str_now()}, start_pin status: {start_status}")
-    else:
-        if wait_count%60 == 0:
-            print(f"waiting, now is {get_str_now()}, start_pin status: {start_status}")
-    if start_status == 1:
-        now = get_str_now()
-        print(f"recording started at {now}")
-        out_csv = open(f"{device}_{now}_sync_timestamp.csv")
-        writer = csv.writer(out_csv)
-        writer.writerow(["timestamp", "sync_pin", "frame_count"])
-        picam2.start_recording(encoder, f"{device}_{now}.h264")
-        time.sleep(record_duration)
-        print(f"Ended at {get_str_now()}")
-        graceful_exit(out_csv, picam2)
+    while True:
+        start_status = GPIO.input(start_pin)
+        wait_count += 1
+        if wait_count < 30:
+            if wait_count%6 == 0:
+                print(f"waiting, now is {get_str_now()}, start_pin status: {start_status}")
+        else:
+            if wait_count%60 == 0:
+                print(f"waiting, now is {get_str_now()}, start_pin status: {start_status}")
+        if start_status == 1:
+            now = get_str_now()
+            print(f"recording started at {now}")
+            out_csv = open(f"{device}_{now}_sync_timestamp.csv")
+            writer = csv.writer(out_csv)
+            writer.writerow(["timestamp", "sync_pin", "frame_count"])
+            picam2.start_recording(encoder, f"{device}_{now}.h264")
+            time.sleep(record_duration)
+            print(f"Ended at {get_str_now()}")
+            graceful_exit(out_csv, picam2)
 except KeyboardInterrupt:
     graceful_exit(out_csv, picam2)
 

@@ -8,6 +8,7 @@ cage_num=${device%%-*}
 upload_root="jimmy.zhong@marvin.wustl.edu:/media/bs001r/watchtower_tmp/${cage_num}"
 
 while true; do
+    sleep 1
     timeout $timeout python3 ~/Desktop/J_tower_scripts/record_video.py $RECORD_DURATION
     if [ $? -eq 124 ]; then
         echo "Video recording was forcibly terminated after $timeout seconds."

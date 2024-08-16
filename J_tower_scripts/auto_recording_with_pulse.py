@@ -24,7 +24,7 @@ def write_time_stamp(request):
     frame_count += 1
     writer.writerow([this_frame_ts, GPIO.input(sync_pin), frame_count])
 
-def record_video(video_file, time_stamp_file, pi_camera, pi_encoder, record_len = 1800): # seconds, 30 minutes videos
+def record_video(video_file, time_stamp_file, pi_camera, pi_encoder, record_len = 900): # seconds, 15 minutes videos
     global out_csv
     global writer
     global frame_count

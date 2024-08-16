@@ -16,7 +16,7 @@ import random
 
 pulse_lengths = [1, 1.5, 2, 2.5, 3, 3.5, 4] # Choose a random value from the list
 pulse_len = 10 # 10 second each pulse
-cycle_len = 1800 # 30 minutes start a new video
+cycle_len = 900 # 15 minutes start a new video
 
 led_pin = machine.Pin(25, machine.Pin.OUT)
 start_pin = machine.Pin(14, machine.Pin.OUT)

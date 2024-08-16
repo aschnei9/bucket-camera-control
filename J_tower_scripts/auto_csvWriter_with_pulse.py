@@ -32,7 +32,7 @@ The columns for the output csv is:
 3. 0x5b
 4. pico pi sync pulse
 '''
-def record_digital(out_file, sampling_duration = 1800): # seconds, 30 minutes
+def record_digital(out_file, sampling_duration = 900): # seconds, 15 minutes
     global out_csv
     cur_row = [0] * 6
     too_slow, too_quick, nrow = 0, 0, 0

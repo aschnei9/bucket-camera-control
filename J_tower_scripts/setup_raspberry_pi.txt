@@ -87,7 +87,7 @@ python3 ~/Desktop/J_tower_scripts/auto_csvWriter_with_pulse.py
 
 cage1:
 ladder : 128.252.128.145
-ssh cage1-camera1@128.252.76.131 -> reboot x1
+ssh cage1-camera1@128.252.76.131 -> reboot x2
 ssh cage1-camera2@128.252.76.136 -> reboot x1
 
 ssh cage1-camera2@128.252.76.136
@@ -101,7 +101,7 @@ ssh cage2-camera1@128.252.76.106 "rm ~/cage2-camera1_*.csv"
 
 cage2:
 ladder : 128.252.128.98
-ssh cage2-camera1@128.252.76.106
+ssh cage2-camera1@128.252.76.106 -> reboot x1
 ssh cage2-camera2@128.252.76.204
 
 cage3

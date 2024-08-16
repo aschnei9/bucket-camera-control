@@ -1,4 +1,4 @@
-import sys
+# conda activate /hlabhome/chopra.r/.conda/envs/chopravi/
 import requests
 import os
 import time
@@ -51,18 +51,19 @@ def main():
             time.sleep(3) # make sure that the timestamp file is uploaded
             obj_fname, cross_obj = generate_cross_obj(f"{digi_folder}/{last_digital_f}", cage)
             valid_crosses = cross_obj['valid_crosses']
-            msg += f"{last_digital_f}\n"
+            light_on = cross_obj['light_state_activate_seconds']
+            msg += f"{last_digital_f}, light activated for {light_on} seconds\n"
             for var in ['video_0x5A_exist', 'video_0x5B_exist']:
                 side = var.replace("_exist", "")
                 video = cross_obj[var]
-                if video:
+                if video == "sync_broken":
                     msg += f"\t video on {side}: {video.split('/')[-1]} \n"
-                else:
+                if not video:
                     camera = "camera1" if side == "video_0x5B" else "camera2"
                     msg += f"\n ERORR!!!!!! video on {side} is down, go check {cage}-{camera} \n"
-            msg += f"\t {len(valid_crosses)} crosses. Durations were: {[c['cross_duration'] for c in valid_crosses]} \n"
-            for device in ["touch_0x5A", "touch_0x5B", "beam_state", "light_state"]:
-                msg += f"\t {device} was activated for {cross_obj[f'{device}_activate_seconds']} seconds \n"
+            msg += f"\t {len(valid_crosses)} crosses, lasted {[c['cross_duration'] for c in valid_crosses]} seconds\n"
+            for device in ["touch_0x5A", "touch_0x5B", "beam_state"]:
+                msg += f"\t {device} active for {cross_obj[f'{device}_activate_seconds']} seconds \n"
             msg += "\n\n"
             cut_video_from_rungTouch_obj(obj_fname, cage)
     msg += " \n --------------------------- \n "

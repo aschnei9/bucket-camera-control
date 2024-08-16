@@ -87,16 +87,25 @@ python3 ~/Desktop/J_tower_scripts/auto_csvWriter_with_pulse.py
 
 cage1:
 ladder : 128.252.128.145
-camera1 : 128.252.76.131
-camera2 : 128.252.76.136
+ssh cage1-camera1@128.252.76.131 -> reboot x1
+ssh cage1-camera2@128.252.76.136 -> reboot x1
+
+ssh cage1-camera2@128.252.76.136
+In host cage2-camera1@128.252.76.204：~ , check for any *.h264 and *.csv files. If found, copy the *.h264 to /media/bs001r/watchtower_tmp/cage2/videos, and *.csv to /media/bs001r/watchtower_tmp/cage2/video_timestamps. Then delete both of them.
+
+ssh-copy-id cage2-camera2@128.252.76.204
+scp cage2-camera1@128.252.76.106:~/*.h264 /media/bs001r/watchtower_tmp/cage2/videos/
+scp cage2-camera1@128.252.76.106:~/*.csv /media/bs001r/watchtower_tmp/cage2/video_timestamps/
+ssh cage2-camera1@128.252.76.106 "rm ~/cage2-camera1_*.h264" && \
+ssh cage2-camera1@128.252.76.106 "rm ~/cage2-camera1_*.csv"
 
 cage2:
 ladder : 128.252.128.98
-camera1 : 128.252.76.106
-camera2 : 128.252.76.204
+ssh cage2-camera1@128.252.76.106
+ssh cage2-camera2@128.252.76.204
 
 cage3
-ladder : 128.252.76.28
-camera1 : 128.252.128.63
-camera2 : 128.252.76.16
+ssh cage3-ladder@128.252.76.28
+ssh cage3-camera1@128.252.128.63 -> reboot x1
+ssh cage3-camera2@128.252.76.16 -> reboot x1
 

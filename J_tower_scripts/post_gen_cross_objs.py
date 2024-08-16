@@ -110,7 +110,7 @@ def generate_cross_obj(rungTouch_file, cage):
     with open(obj_fname, 'wb') as f:
         pickle.dump(save_obj, f)
     print(f"done generating rungTouch obj of {obj_fname}. It has {len(save_obj['valid_crosses'])} crosses")
-    return save_obj
+    return obj_fname, save_obj
 
-cage = "cage1"
-tmp = generate_cross_obj(f"/media/bs001r/watchtower_tmp/{cage}/touch_digital/cage1-ladder_startAt_2024-08-12_14-37-15_digital.csv", cage)
+# cage = "cage3"
+# obj_fname, tmp = generate_cross_obj(f"/media/bs001r/watchtower_tmp/{cage}/touch_digital/cage3-ladder_startAt_2024-08-14_21-27-59_digital.csv", cage)

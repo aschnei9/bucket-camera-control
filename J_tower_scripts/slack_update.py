@@ -48,10 +48,9 @@ def main():
                 done_list.append(last_digital_f)
             print(last_digital_f)
             time.sleep(3) # make sure that the timestamp file is uploaded
-            cross_obj = generate_cross_obj(f"{digi_folder}/{last_digital_f}", cage)
-            print(cross_obj)
+            obj_fname, cross_obj = generate_cross_obj(f"{digi_folder}/{last_digital_f}", cage)
             valid_crosses = cross_obj['valid_crosses']
-            msg += last_digital_f
+            msg += f"{last_digital_f}\n"
             for var in ['video_0x5A_exist', 'video_0x5B_exist']:
                 side = var.replace("_exist", "")
                 video = cross_obj[var]
@@ -60,9 +59,10 @@ def main():
                 else:
                     camera = "camera1" if side == "video_0x5B" else "camera2"
                     msg += f"\n ERORR!!!!!! video on {side} is down, go check {cage}-{camera} \n"
-            msg += f"\t {len(valid_crosses)} croses. Durations were: {[c['cross_duration'] for c in valid_crosses]} \n"
-            for device in ["touch_0x5A", "touch_0x5B", "beam_state", "light_state", "sync_signal"]:
+            msg += f"\t {len(valid_crosses)} crosses. Durations were: {[c['cross_duration'] for c in valid_crosses]} \n"
+            for device in ["touch_0x5A", "touch_0x5B", "beam_state", "light_state"]:
                 msg += f"\t {device} was activated for {cross_obj[f'{device}_activate_seconds']} seconds \n"
+            msg += "\n\n"
     msg += " \n --------------------------- \n "
     print(msg)
     send_slack_message()
@@ -71,16 +71,17 @@ while True:
     current_time = time.time()
     msg = f"At {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(current_time))}, in the past 30 mins, I have:\n"
     main()
-    time.sleep(20 * 60) # wake up every 10 mins
+    time.sleep(30 * 60 + 10) # wake up every 30 mins
+
 
 from post_processing_utils import *
 from post_gen_cross_objs import generate_cross_obj
+import pickle
 cages = ["cage1","cage2","cage3"]
 for cage in cages:
     digi_files = glob.glob(f"/media/bs001r/watchtower_tmp/{cage}/touch_digital/*.csv")
-    print(digi_files[:5])
     digi_files.sort()
     for f in digi_files:
         print(f, cage)
-        generate_cross_obj(f, cage)
-
+        obj_fname, cross_obj = generate_cross_obj(f, cage)
+        cut_video_from_rungTouch_obj(obj_fname)

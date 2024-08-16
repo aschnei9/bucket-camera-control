@@ -1,7 +1,7 @@
 #!/bin/bash
 
 RECORD_DURATION=900
-# The first timeout can be a little longer
+# The first timeout is a little longer
 timeout=$((2 * RECORD_DURATION + 20))
 device=$HOSTNAME
 cage_num=${device%%-*}

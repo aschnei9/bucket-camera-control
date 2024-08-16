@@ -4,6 +4,7 @@ import os
 import time
 from post_processing_utils import *
 from post_gen_cross_objs import generate_cross_obj
+from post_extract_cross_clips import cut_video_from_rungTouch_obj
 
 base = "/media/bs001r/watchtower_tmp"
 done_list = []
@@ -63,6 +64,7 @@ def main():
             for device in ["touch_0x5A", "touch_0x5B", "beam_state", "light_state"]:
                 msg += f"\t {device} was activated for {cross_obj[f'{device}_activate_seconds']} seconds \n"
             msg += "\n\n"
+            cut_video_from_rungTouch_obj(obj_fname, cage)
     msg += " \n --------------------------- \n "
     print(msg)
     send_slack_message()
@@ -76,6 +78,7 @@ while True:
 
 from post_processing_utils import *
 from post_gen_cross_objs import generate_cross_obj
+from post_extract_cross_clips import cut_video_from_rungTouch_obj
 import pickle
 cages = ["cage1","cage2","cage3"]
 for cage in cages:
@@ -84,4 +87,4 @@ for cage in cages:
     for f in digi_files:
         print(f, cage)
         obj_fname, cross_obj = generate_cross_obj(f, cage)
-        cut_video_from_rungTouch_obj(obj_fname)
+        cut_video_from_rungTouch_obj(obj_fname, cage)

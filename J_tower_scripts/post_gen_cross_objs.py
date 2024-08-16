@@ -100,7 +100,6 @@ def generate_cross_obj(rungTouch_file, cage):
 		}
         if save_obj['video_0x5B_exist']:
             cross_dict["camera1_frame_start"] = rungTouch_arr["frame_camera1"][s]
-            print(len(rungTouch_arr["frame_camera1"]), rungTouch_arr.shape)
             cross_dict["camera1_frame_end"] = rungTouch_arr["frame_camera1"][e]
         if save_obj['video_0x5A_exist']:
             cross_dict["camera2_frame_start"] = rungTouch_arr["frame_camera2"][s]

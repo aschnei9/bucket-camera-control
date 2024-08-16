@@ -109,7 +109,7 @@ def create_align_matrix(rungTouch_file):
 
 def align_to_video(rungTouch_arr, rungTouch_file, camera_ts, camera): # camera should be "camera1" or "camera2"
     sync_broken = 0
-    sync_epoch = [get_sample_range(x, print_start_range_diff = True) for x in [rungTouch_file, camera_ts]]
+    sync_epoch = [get_sample_range(x, print_start_range_diff = False) for x in [rungTouch_file, camera_ts]]
     sync_pulse_num = [len(x) for x in sync_epoch]
     if len(set(sync_pulse_num)) != 1:
         # The number of recorded sync pulses are different between devices, needs further correction!

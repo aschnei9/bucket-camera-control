@@ -45,8 +45,6 @@ picam2.configure(config)
 picam2.pre_callback = get_time_stamp
 picam2.post_callback = write_time_stamp
 encoder = H264Encoder(bitrate=10000000)
-
-print(f"waiting for the start signal at pin {start_pin}")
 device = get_hostname()
 
 wait_count, frame_count = 0, 0

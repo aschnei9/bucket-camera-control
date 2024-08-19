@@ -36,12 +36,15 @@ ssh cage3-camera2@cage3-camera2 "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authori
 
 scp -r J_tower_scripts cage1-ladder@cage1-ladder:~/Desktop
 scp -r J_tower_scripts cage2-ladder@cage2-ladder:~/Desktop
-scp -r J_tower_scripts cage3-ladder@cage3-ladder:~/Desktop
+
 scp -r J_tower_scripts cage1-camera1@cage1-camera1:~/Desktop
 scp -r J_tower_scripts cage2-camera1@cage2-camera1:~/Desktop
-scp -r J_tower_scripts cage3-camera1@cage3-camera1:~/Desktop
+
 scp -r J_tower_scripts cage1-camera2@cage1-camera2:~/Desktop
 scp -r J_tower_scripts cage2-camera2@cage2-camera2:~/Desktop
+
+scp -r J_tower_scripts cage3-ladder@cage3-ladder:~/Desktop
+scp -r J_tower_scripts cage3-camera1@cage3-camera1:~/Desktop
 scp -r J_tower_scripts cage3-camera2@cage3-camera2:~/Desktop
 
 ## creating folders in the bs001r/watchtower_tmp
@@ -58,54 +61,38 @@ ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_
 ## to stream video remotely
 libcamera-vid --framerate 60 --awbgains 1,1.5 -o focus.h264 -t 1000; scp focus.h264 jimmy.zhong@marvin.wustl.edu:/media/bs001r/watchtower_tmp/RCC00015
 
-
-python3
-from picamera2 import Picamera2
-from picamera2.encoders import H264Encoder
-import time
-from auto_utils import get_hostname, get_str_now, upload_file
-
-frame_rate = 60 # fps
-picam2 = Picamera2()
-config = picam2.create_video_configuration()
-frame_duration_limit = 1000000 // frame_rate
-config["controls"]["FrameDurationLimits"] = (frame_duration_limit, frame_duration_limit)
-config["controls"]["ColourGains"] = (1.0, 1.5)
-config["controls"]["ExposureTime"] = 2000
-picam2.configure(config)
-encoder = H264Encoder(bitrate=10000000)
-
-picam2.start_recording(encoder, "test.h264")
-time.sleep(3)
-picam2.stop_recording()
-exit()
-
 scp test.h264 jimmy.zhong@marvin.wustl.edu:/media/bs001r/watchtower_tmp/RCC00015
 
 python3 ~/Desktop/J_tower_scripts/auto_recording_with_pulse.py
 python3 ~/Desktop/J_tower_scripts/auto_csvWriter_with_pulse.py
 
-cage1:
-ladder : 128.252.128.145
-ssh cage1-camera1@128.252.76.131 -> reboot x1
-ssh cage1-camera2@128.252.76.136 -> reboot x1
-
+ssh cage1-ladder@128.252.128.145
+ssh cage1-camera1@128.252.76.131
 ssh cage1-camera2@128.252.76.136
-In host cage2-camera1@128.252.76.204：~ , check for any *.h264 and *.csv files. If found, copy the *.h264 to /media/bs001r/watchtower_tmp/cage2/videos, and *.csv to /media/bs001r/watchtower_tmp/cage2/video_timestamps. Then delete both of them.
-
-ssh-copy-id cage2-camera2@128.252.76.204
-scp cage2-camera1@128.252.76.106:~/*.h264 /media/bs001r/watchtower_tmp/cage2/videos/
-scp cage2-camera1@128.252.76.106:~/*.csv /media/bs001r/watchtower_tmp/cage2/video_timestamps/
-ssh cage2-camera1@128.252.76.106 "rm ~/cage2-camera1_*.h264" && \
-ssh cage2-camera1@128.252.76.106 "rm ~/cage2-camera1_*.csv"
 
 cage2:
-ladder : 128.252.128.98
-ssh cage2-camera1@128.252.76.106 -> reboot x1
+ssh cage2-ladder@128.252.128.98
+ssh cage2-camera1@128.252.76.106
 ssh cage2-camera2@128.252.76.204
 
 cage3
 ssh cage3-ladder@128.252.76.28
-ssh cage3-camera1@128.252.128.63 -> reboot x1
-ssh cage3-camera2@128.252.76.16 -> reboot x1
+ssh cage3-camera1@128.252.128.63
+ssh cage3-camera2@128.252.76.16
+
+$pubkeypath = "$env:USERPROFILE\.ssh\id_rsa.pub"
+$pubkey = Get-Content $pubkeypath
+ssh cage2-camera1@128.252.76.106 "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
+ssh cage2-camera2@128.252.76.204 "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
+
+scp -r J_tower_scripts cage1-camera1@128.252.76.131:~/Desktop
+scp -r J_tower_scripts cage1-camera2@128.252.76.136:~/Desktop
+
+scp -r J_tower_scripts cage2-camera1@128.252.76.106:~/Desktop
+scp -r J_tower_scripts cage2-camera2@128.252.76.204:~/Desktop
+
+scp -r J_tower_scripts cage3-camera1@128.252.128.63:~/Desktop
+scp -r J_tower_scripts cage3-camera2@128.252.76.16:~/Desktop
+
+
 

@@ -70,7 +70,7 @@ while True:
     current_time = time.time()
     msg = f"At {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(current_time))}, in the past 30 mins, I have:\n"
     main()
-    time.sleep(30 * 60 + 10) # wake up every 30 mins
+    time.sleep(15 * 60 + 10) # wake up every 30 mins
 
 
 from post_processing_utils import *

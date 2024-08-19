@@ -48,9 +48,19 @@ while True:
     if cur_time > next_cycle:
         pulse(start_pin, start_signal_len)
         next_cycle = next_cycle + cycle_len + 10 # 10s breath rooms between intervals
-    if cur_time > next_pulse:
+    elif cur_time > next_pulse:
         pulse(sync_pin, next_pusle_len)
         update_light(bright_threhold = 23000) # 35000
         next_pulse += pulse_len
     else:
         next_pusle_len = random.choice(pulse_lengths)
+
+while True:
+    pulse(start_pin, 5)
+    update_light(bright_threhold = 23000)
+    for i in range(180): # for 1800s each recording
+        update_light(bright_threhold = 23000)
+        this_pulse = random.choice(pulse_lengths)
+        pulse(sync_pin, this_pulse)
+        utime.sleep(pulse_len - this_pulse)
+    utime.sleep(5)

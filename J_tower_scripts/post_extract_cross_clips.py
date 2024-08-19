@@ -71,7 +71,7 @@ def cut_video_from_rungTouch_obj(rungTouch_obj_file, cage):
     cross_dicts = rungTouch_obj["valid_crosses"]
     cut_cross_dicts = []
     for cross_dict in cross_dicts:
-        if cross_dict["cross_duration"] < 60: # considered a normal cross
+        if cross_dict["cross_duration"] < 120: # considered a normal cross
             cut_cross_dicts.append(cross_dict)
         else:
             print("This cross looks suspecious")

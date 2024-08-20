@@ -103,7 +103,8 @@ def generate_cross_obj(rungTouch_file, cage):
         s, e = cross # start, end
         touch_interval_0x5A = get_rungTouch_interval(rungTouch_arr["touch_0x5A"][s:e], s)
         touch_interval_0x5B = get_rungTouch_interval(rungTouch_arr["touch_0x5B"][s:e], s)
-        cross_dict = {"air_cross" : find_cross_gap(touch_interval_0x5A, touch_interval_0x5B), ## very very unreliable
+        cross_dict = {"cross" : cross,
+            "air_cross" : find_cross_gap(touch_interval_0x5A, touch_interval_0x5B), ## very very unreliable
             "touch_interval_0x5A" : touch_interval_0x5A,
             "touch_interval_0x5B" : touch_interval_0x5B,
             "camera1_frame_start" : -1, "camera1_frame_end" : -1,

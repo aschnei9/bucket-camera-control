@@ -36,7 +36,7 @@ def get_touch_direction(phase_touches, antiphase_touches):
         print("right to left")
         return 0
 
-def get_rungTouch_interval(decimal_list):
+def get_rungTouch_interval(decimal_list, start_time):
     # first, revert the decimal representation of 10 rung touch back to binary
     # It's a 10 rung * number of samples 2D list
     recovered_touch = np.zeros((num_rungs, len(decimal_list)))
@@ -48,8 +48,23 @@ def get_rungTouch_interval(decimal_list):
             if binary_rep[num_rungs - j - 1] == '1': # 0000000001 means rung 1 was touch, need to revert it
                 recovered_touch[j][i] = 1
     # now get the inverval of touch for each rung
-    touch_intervals = [find_ranges(rung) for rung in recovered_touch]
+    touch_intervals = [find_ranges(rung, offset=start_time) for rung in recovered_touch]
     return touch_intervals
+
+def find_cross_gap(touch_interval_0x5A, touch_interval_0x5B):
+    # air crosses are only calculated in the middle 6 rungs
+    flattened_intervals = flatten(touch_interval_0x5A[3:7] + touch_interval_0x5B[3:7])
+    flattened_intervals.sort(key=lambda x: x[0])
+    previous_end = None
+    gaps = []
+    for start, end in flattened_intervals:
+        if previous_end is not None and start > previous_end:
+            gaps.append((previous_end, start))  # Found a gap
+        previous_end = max(previous_end, end) if previous_end is not None else end
+    if gaps:
+        return gaps
+    else:
+        return False
 
 def generate_cross_obj(rungTouch_file, cage):
     initialized_variables(cage)
@@ -74,9 +89,9 @@ def generate_cross_obj(rungTouch_file, cage):
         ts_full_path = f"{video_ts_path}/{ts}"
         for camera, side in zip(["camera1", "camera2"], ["video_0x5B_exist", "video_0x5A_exist"]):
             if camera in ts:
-                sync_broken, rungTouch_arr = align_to_video(rungTouch_arr, rungTouch_file, ts_full_path, camera)
-                if sync_broken:
-                    save_obj[side] = "sync_broken"
+                sync_missing, rungTouch_arr = align_to_video(rungTouch_arr, rungTouch_file, ts_full_path, camera)
+                if sync_missing:
+                    save_obj[side] = "sync_missing"
                 else:
                     save_obj[side] = ts_full_path
     for info_tuple in [("touch_0x5A", num_rungs), ("touch_0x5B", num_rungs),
@@ -86,11 +101,11 @@ def generate_cross_obj(rungTouch_file, cage):
     valid_cross_interval = get_valid_crosses(rungTouch_arr)
     for cross in valid_cross_interval:
         s, e = cross # start, end
-        touch_interval_0x5A = get_rungTouch_interval(rungTouch_arr["touch_0x5A"][s:e])
-        touch_interval_0x5B = get_rungTouch_interval(rungTouch_arr["touch_0x5B"][s:e])
-        cross_dict = {"air_cross" : False,
-            "touch_inverval_0x5A" : touch_interval_0x5A,
-            "touch_inverval_0x5B" : touch_interval_0x5B,
+        touch_interval_0x5A = get_rungTouch_interval(rungTouch_arr["touch_0x5A"][s:e], s)
+        touch_interval_0x5B = get_rungTouch_interval(rungTouch_arr["touch_0x5B"][s:e], s)
+        cross_dict = {"air_cross" : find_cross_gap(touch_interval_0x5A, touch_interval_0x5B), ## very very unreliable
+            "touch_interval_0x5A" : touch_interval_0x5A,
+            "touch_interval_0x5B" : touch_interval_0x5B,
             "camera1_frame_start" : -1, "camera1_frame_end" : -1,
             "camera2_frame_start" : -1, "camera2_frame_end" : -1,
             # 0: mouse went from left to right
@@ -98,7 +113,7 @@ def generate_cross_obj(rungTouch_file, cage):
             "left_to_right" : get_touch_direction(touch_interval_0x5A, touch_interval_0x5B),
             "cross_start_time": start_datetime + timedelta(seconds=cross[0]/rung_sampling_Hz),
             "cross_duration": (cross[1] - cross[0])/rung_sampling_Hz # unit: seconds
-		}
+        }
         if save_obj['video_0x5B_exist']:
             cross_dict["camera1_frame_start"] = rungTouch_arr["frame_camera1"][s]
             cross_dict["camera1_frame_end"] = rungTouch_arr["frame_camera1"][e]

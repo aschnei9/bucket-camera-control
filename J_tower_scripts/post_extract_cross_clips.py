@@ -73,16 +73,17 @@ def cut_video_from_rungTouch_obj(rungTouch_obj_file, cage):
     for cross_dict in cross_dicts:
         if cross_dict["cross_duration"] < 120: # considered a normal cross
             cut_cross_dicts.append(cross_dict)
-        else:
-            print("This cross looks suspecious")
-            print(cross_dict)
-            choice = "none"
-            while choice not in ['skip', 'cut']:
-                choice = input("enter 'skip' if you want skip it; enter 'cut' if you want to proceed")
-            if choice == "skip":
-                continue
-            elif choice == "cut":
-                cut_cross_dicts.append(cross_dict)
+        # skip videos that are too long (something is usually wrong)
+        # else:
+        #     print("This cross looks suspecious")
+        #     print(cross_dict)
+        #     choice = "none"
+        #     while choice not in ['skip', 'cut']:
+        #         choice = input("enter 'skip' if you want skip it; enter 'cut' if you want to proceed")
+        #     if choice == "skip":
+        #         continue
+        #     elif choice == "cut":
+        #         cut_cross_dicts.append(cross_dict)
     if len(cut_cross_dicts) == 0:
         return 0 # error status 0 -> no error
     for camera, timestamp_file in zip(["camera1", "camera2"], [rungTouch_obj['video_0x5B_exist'], rungTouch_obj['video_0x5A_exist']]):

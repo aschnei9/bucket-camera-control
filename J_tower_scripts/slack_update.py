@@ -77,11 +77,11 @@ from post_processing_utils import *
 from post_gen_cross_objs import generate_cross_obj
 from post_extract_cross_clips import cut_video_from_rungTouch_obj
 import pickle
-cages = ["cage1","cage2","cage3"]
+cages = ["cage3", "cage2","cage1"]
 for cage in cages:
     digi_files = glob.glob(f"/media/bs001r/watchtower_tmp/{cage}/touch_digital/*.csv")
     digi_files.sort()
     for f in digi_files:
         print(f, cage)
         obj_fname, cross_obj = generate_cross_obj(f, cage)
-        cut_video_from_rungTouch_obj(obj_fname, cage)
+        # cut_video_from_rungTouch_obj(obj_fname, cage)

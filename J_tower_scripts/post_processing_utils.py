@@ -13,7 +13,7 @@ rung_sampling_Hz = 1000
 ts_postfix = "_sync_timestamp.csv"
 ladder_csv_postfix = "_digital.csv"
 
-def find_ranges(arr):
+def find_ranges(arr, offset = 0):
     ranges = []
     start = -1
     for i, value in enumerate(arr):
@@ -24,7 +24,7 @@ def find_ranges(arr):
             start = -1
     # To handle the case where the array ends with a sequence of 1s
     if start > -1:
-        ranges.append((start, len(arr) - 1))
+        ranges.append((start + offset, len(arr) - 1 + offset))
     return ranges
 
 def range_grouping(numbers, grace = 1):

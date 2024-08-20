@@ -74,6 +74,9 @@ def cut_video_from_rungTouch_obj(rungTouch_obj_file, cage):
         if cross_dict["cross_duration"] < 120: # considered a normal cross
             cut_cross_dicts.append(cross_dict)
         # skip videos that are too long (something is usually wrong)
+        else:
+            print("This cross looks suspecious, skipping")
+            print(cross_dict)
         # else:
         #     print("This cross looks suspecious")
         #     print(cross_dict)

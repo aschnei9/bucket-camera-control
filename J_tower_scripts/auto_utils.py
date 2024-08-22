@@ -16,23 +16,25 @@ def get_str_now():
     str_time = current_time.strftime("%Y-%m-%d_%H-%M-%S")
     return str_time
 
-def upload_file_helper(file, destination, remove=True):
-    ''' Uploads the file to the server and removes it if successful.
-        file example: half_hour_startAt_2024-07-22_17-18-42_rungTouch.csv
-        destination example: ~/J_tower/touch_digital/.
-    '''
+def write_log(log_file, msg):
+    with open(log_file, 'a') as file:
+        file.write(msg)
+
+def upload_file_helper(file, log_file, destination, remove=True):
     result = subprocess.run(["scp", file, f"jimmy.zhong@marvin.wustl.edu:{destination}"])
     if result.returncode == 0:
-        print(f"File {file} uploaded successfully to {destination}.")
+        msg = f"{file} uploaded successfully to {destination}"
         if remove:
             subprocess.run(["rm", file])
-            print(f"File {file} removed successfully.")
+            write_log(log_file, f"{msg}. Removed!!! \n")
+        else:
+            write_log(log_file, f"{msg}.\n")
     else:
-        print(f"Failed to upload {file}.")
+        write_log(log_file, f"Failed to upload {file}.\n")
 
-def upload_file(file, destination, remove=True):
+def upload_file(file, log_file, destination, remove=True):
     ''' Records a video and starts an upload in a separate thread while continuing recording. '''
-    upload_thread = threading.Thread(target=upload_file_helper, args=(file, destination))
+    upload_thread = threading.Thread(target=upload_file_helper, args=(file, log_file, destination, remove))
     upload_thread.start()
 
 MPR121_SOFTRESET = 0x80

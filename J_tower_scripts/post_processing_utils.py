@@ -116,7 +116,6 @@ def get_state_machine(rungTouch_arr, num_samples):
     state_arr = np.array(state_arr).astype("int")
     return state_arr
 
-
 def create_align_matrix(rungTouch_file):
     structured_array_dtypes = [
         ('sample_idx', np.uint32), ('timestamp', np.float64),
@@ -221,15 +220,6 @@ def align_to_video(rungTouch_arr, rungTouch_file, camera_ts, camera): # camera s
         cam_frame_range = np.linspace(sync_mat[i][1], sync_mat[i+1][1], len(sample_range))
         rungTouch_arr[f'frame_{camera}'][sample_range] = cam_frame_range
     return sync_missing, rungTouch_arr
-
-# def align_samples(rungTouch_file, camera_1_ts, camera_2_ts):
-#     rungTouch_arr = create_align_matrix(rungTouch_file)
-#     # get_sample_range(x, print_start_range_diff = True)
-#     sync_epoch = [get_sample_range(x, print_start_range_diff = True) for x in [rungTouch_file, camera_1_ts, camera_2_ts]]
-#     sync_pulse_num = [len(x) for x in sync_epoch]
-#     assert len(set(sync_pulse_num)) == 1, f"The number of recorded sync pulse should be same in all devices, but I have {sync_pulse_num}"
-#     rungTouch_arr = match_frames(rungTouch_arr, np.array(sync_epoch).T)
-#     return rungTouch_arr
 
 root = "/media/bs001r/watchtower_tmp/cage3"
 rungTouch_file = f'{root}/touch_digital/cage3-ladder_startAt_2024-08-19_01-02-04_digital.csv'

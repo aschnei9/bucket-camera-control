@@ -2,7 +2,7 @@ from smbus2 import SMBus
 import time
 import RPi.GPIO as GPIO
 import csv
-from auto_utils import validate_rungs, get_hostname, get_str_now, upload_file, reset_mpr121
+from auto_utils import validate_rungs, get_hostname, get_str_now, upload_file, reset_mpr121, write_log
 
 sample_freq = 1000 # Hz
 step_time = 1/sample_freq
@@ -32,7 +32,7 @@ The columns for the output csv is:
 3. 0x5b
 4. pico pi sync pulse
 '''
-def record_digital(out_file, sampling_duration = 900): # seconds, 15 minutes
+def record_digital(out_file, sampling_duration = 1800): # seconds, 30 minutes
     global out_csv
     cur_row = [0] * 6
     too_slow, too_quick, nrow = 0, 0, 0
@@ -62,7 +62,7 @@ def record_digital(out_file, sampling_duration = 900): # seconds, 15 minutes
         begintime += step_time
         deadline += step_time
     out_csv.close()
-    print(too_quick, too_slow, sampling_duration * sample_freq, nrow)
+    return too_slow, nrow
 
 GPIO.setmode(GPIO.BCM)
 GPIO.setup(sync_pin, GPIO.IN, pull_up_down=GPIO.PUD_DOWN)
@@ -72,46 +72,35 @@ GPIO.setup(beam_left, GPIO.IN, pull_up_down=GPIO.PUD_DOWN)
 GPIO.setup(beam_middle, GPIO.IN, pull_up_down=GPIO.PUD_DOWN)
 GPIO.setup(beam_right, GPIO.IN, pull_up_down=GPIO.PUD_DOWN)
 
-try:
-    # validate_beams
-    for GPIO_pin, position in zip([beam_left, beam_middle, beam_right], ["left", "middle", "right"]):
-        while True:
-            input(f"block the {position} beam. Press Enter when done")
-            if GPIO.input(GPIO_pin) == 0:
-                print(f"I didn't sense the {position} beam blocked, try again...")
-                print(f"3 beams I sensed are: {GPIO.input(beam_left)}, {GPIO.input(beam_middle)}, {GPIO.input(beam_right)}")
-                continue
-            else:
-                print(f"The {position} beam broken, good!!!")
-                break
-except KeyboardInterrupt:
-    GPIO.cleanup()
-    print("GPIO cleanup done.")
-    exit(1)
+# try:
+#     # validate_beams
+#     for GPIO_pin, position in zip([beam_left, beam_middle, beam_right], ["left", "middle", "right"]):
+#         while True:
+#             input(f"block the {position} beam. Press Enter when done")
+#             if GPIO.input(GPIO_pin) == 0:
+#                 print(f"I didn't sense the {position} beam blocked, try again...")
+#                 print(f"3 beams I sensed are: {GPIO.input(beam_left)}, {GPIO.input(beam_middle)}, {GPIO.input(beam_right)}")
+#                 continue
+#             else:
+#                 print(f"The {position} beam broken, good!!!")
+#                 break
+# except KeyboardInterrupt:
+#     GPIO.cleanup()
+#     print("GPIO cleanup done.")
+#     exit(1)
 print("Beam validation completed successfully.")
 
 i2c_bus = SMBus()
 i2c_bus.open(1)
-
-wait_count = 0
-print(f"waiting for the start signal at pin {start_pin}")
+log_file = f"log_{device}_{get_str_now()}.txt"
 
 try:
     while True:
-        time.sleep(1)
-        start_status = GPIO.input(start_pin)
-        wait_count += 1
-        if wait_count < 30 and (wait_count%5==0):
-            print(f"waiting, start_pin status: {start_status}, light_pin status: {GPIO.input(light_pin)}, sync_pin status: {GPIO.input(sync_pin)}")
-        if start_status == 1:
-            wait_count = 0
-            local_time = time.localtime(time.time())
-            now = get_str_now()
-            print(f"recording started at {now}")
-            out_file = f"{device}_startAt_{now}_digital.csv"
-            record_digital(out_file)
-            upload_file(out_file, f"{upload_root}/touch_digital/.")
-            print(f"Ended at {get_str_now()}")
+        out_file = f"{device}_startAt_{get_str_now()}_digital.csv"
+        write_log(log_file, f"writing to {out_file}, light_pin: {GPIO.input(light_pin)}, sync_pin: {GPIO.input(sync_pin)} \n")
+        too_slow, nrow = record_digital(out_file)
+        upload_file(out_file, log_file, f"{upload_root}/touch_digital/.")
+        write_log(log_file, f"Ended at {get_str_now()}, missed {too_slow} samples, wrote {nrow} lines \n")
 except KeyboardInterrupt:
     GPIO.cleanup()
     print("GPIO cleanup done.")

@@ -26,3 +26,4 @@ while true; do
     scp $vid_file ${upload_root}/videos && rm $vid_file
     } &
 done
+

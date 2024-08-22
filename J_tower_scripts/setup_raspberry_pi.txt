@@ -72,6 +72,9 @@ ssh cage1-camera2@128.252.76.136
 
 cage2:
 ssh cage2-ladder@128.252.128.98
+# crashed for reason that I do not know (the whole screen section disappeared)
+
+
 ssh cage2-camera1@128.252.76.106
 ssh cage2-camera2@128.252.76.204
 
@@ -93,6 +96,4 @@ scp -r J_tower_scripts cage2-camera2@128.252.76.204:~/Desktop
 
 scp -r J_tower_scripts cage3-camera1@128.252.128.63:~/Desktop
 scp -r J_tower_scripts cage3-camera2@128.252.76.16:~/Desktop
-
-
 

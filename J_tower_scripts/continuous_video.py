@@ -9,6 +9,7 @@ from auto_utils import get_hostname, get_str_now, upload_file, write_log
 
 frame_rate = 60 # fps
 sync_pin = 21
+start_frame = int(sys.argv[1])
 
 GPIO.setmode(GPIO.BCM)
 GPIO.setup(sync_pin, GPIO.IN)
@@ -40,13 +41,14 @@ def graceful_exit(picam2, output_class):
 class SplitFileOutput(Output):
     def __init__(self, duration=300):
         super().__init__()
+        global start_frame
         self.duration = duration  # Duration in seconds for each file
         self.current_time = time.time()
         self.filename_base = self._update_filename_base()
         self.vidfile = open(self._video_filename(), 'wb')
         self.tsfile = open(self._timestamp_filename(), 'w')
         self.csv_writer = csv.writer(self.tsfile)
-        self.frame_count = 0
+        self.frame_count = start_frame
 
     def _update_filename_base(self):
         return f"{get_hostname()}_{get_str_now()}"

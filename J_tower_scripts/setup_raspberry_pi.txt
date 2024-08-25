@@ -73,8 +73,6 @@ ssh cage1-camera2@128.252.76.136
 cage2:
 ssh cage2-ladder@128.252.128.98
 # crashed for reason that I do not know (the whole screen section disappeared)
-
-
 ssh cage2-camera1@128.252.76.106
 ssh cage2-camera2@128.252.76.204
 
@@ -85,15 +83,23 @@ ssh cage3-camera2@128.252.76.16
 
 $pubkeypath = "$env:USERPROFILE\.ssh\id_rsa.pub"
 $pubkey = Get-Content $pubkeypath
-ssh cage2-camera1@128.252.76.106 "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
-ssh cage2-camera2@128.252.76.204 "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
+ssh cage1-ladder@128.252.128.145 "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
 
+
+scp -r J_tower_scripts cage1-ladder@128.252.128.145:~/Desktop
 scp -r J_tower_scripts cage1-camera1@128.252.76.131:~/Desktop
 scp -r J_tower_scripts cage1-camera2@128.252.76.136:~/Desktop
 
+scp -r J_tower_scripts cage2-ladder@128.252.128.98:~/Desktop
 scp -r J_tower_scripts cage2-camera1@128.252.76.106:~/Desktop
 scp -r J_tower_scripts cage2-camera2@128.252.76.204:~/Desktop
 
+scp -r J_tower_scripts cage3-ladder@128.252.76.28:~/Desktop
 scp -r J_tower_scripts cage3-camera1@128.252.128.63:~/Desktop
 scp -r J_tower_scripts cage3-camera2@128.252.76.16:~/Desktop
 
+cage_name=cage2
+mkdir ${cage_name}
+for f in cross_clips touch_digital camera1_videos camera2_videos camera1_video_timestamps camera2_video_timestamps; do
+mkdir ${cage_name}/$f
+done

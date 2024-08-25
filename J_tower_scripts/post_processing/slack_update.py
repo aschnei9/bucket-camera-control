@@ -2,9 +2,9 @@
 import requests
 import os
 import time
-from post_processing_utils import *
-from post_gen_cross_objs import generate_cross_obj
-from post_extract_cross_clips import cut_video_from_rungTouch_obj
+from post_pro_utils import *
+from gen_cross_objs import generate_cross_obj
+from extract_cross_clips import cut_video_from_rungTouch_obj
 
 base = "/media/bs001r/watchtower_tmp"
 done_list = []
@@ -29,6 +29,18 @@ def send_slack_message():
     print(response.text)
     msg = ''
 
+device_dict = {
+    'cage1-ladder' : 'cage1-ladder@128.252.128.145',
+    'cage1-camera1' : 'cage1-camera1@128.252.76.131',
+    'cage1-camera2' : 'cage1-camera2@128.252.76.136',
+    'cage2-ladder' : 'cage2-ladder@128.252.128.98',
+    'cage2-camera1' : 'cage2-camera1@128.252.76.106',
+    'cage2-camera2' : 'cage2-camera2@128.252.76',
+    'cage3-ladder' : 'cage3-ladder@128.252.76.28',
+    'cage3-camera1' : 'cage3-camera1@128.252.128.63',
+    'cage3-camera2' : 'cage3-camera2@128.252.76.16'
+}
+
 def main():
     global msg
     global done_list
@@ -49,14 +61,14 @@ def main():
                 valid_crosses = cross_obj['valid_crosses']
                 light_on = cross_obj['light_state_activate_seconds']
                 msg += f"{last_digital_f}, light activated for {light_on} seconds\n"
-                for var in ['video_0x5A_exist', 'video_0x5B_exist']:
-                    side = var.replace("_exist", "")
+                for var in ['video_0x5A', 'video_0x5B']:
                     video = cross_obj[var]
-                    if video == "sync_broken":
-                        msg += f"\t video on {side}: {video.split('/')[-1]} \n"
+                    if video == "sync_missing":
+                        msg += f"\n \t video on {var} reported missing sync pulse \n"
                     if not video:
-                        camera = "camera1" if side == "video_0x5B" else "camera2"
-                        msg += f"\n ERORR!!!!!! video on {side} is down, go check {cage}-{camera} \n"
+                        camera = "camera1" if var == "video_0x5B" else "camera2"
+                        device = f"{cage}-{camera}"
+                        msg += f"\n \t ERORR!!!!!! video on {var} is down, check: \n ssh {device_dict[device]}\n"
                 msg += f"\t {len(valid_crosses)} crosses, lasted {[c['cross_duration'] for c in valid_crosses]} seconds\n"
                 for device in ["touch_0x5A", "touch_0x5B", "beam_state"]:
                     msg += f"\t {device} active for {cross_obj[f'{device}_activate_seconds']} seconds \n"
@@ -67,7 +79,8 @@ def main():
     send_slack_message()
 
 while True:
+    sleep_mins = 30
     current_time = time.time()
-    msg = f"At {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(current_time))}, in the past 30 mins, I have:\n"
+    msg = f"At {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(current_time))}, in the past {sleep_mins} mins, I have:\n"
     main()
-    time.sleep(15 * 60 + 10) # wake up every 30 mins
+    time.sleep(sleep_mins * 60) # wake up every 30 mins

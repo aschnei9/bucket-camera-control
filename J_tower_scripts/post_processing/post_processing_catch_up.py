@@ -1,6 +1,6 @@
-from post_processing_utils import *
-from post_gen_cross_objs import generate_cross_obj
-from post_extract_cross_clips import cut_video_from_rungTouch_obj
+from legacy.post_processing_utils import *
+from legacy.post_gen_cross_objs import generate_cross_obj
+from legacy.post_extract_cross_clips import cut_video_from_rungTouch_obj
 import pickle
 import sys
 cage = sys.argv[1] # cage1, cage2, or cage3

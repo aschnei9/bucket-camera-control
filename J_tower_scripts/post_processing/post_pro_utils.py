@@ -44,6 +44,11 @@ def range_grouping(numbers, grace = 1):
     grouped_ranges.append((start_range, end_range))
     return grouped_ranges
 
+def is_intersect(interval1, interval2):
+    start1, end1 = interval1
+    start2, end2 = interval2
+    return start1 <= end2 and end1 >= start2
+
 def read_csv(f_name):
     out = [row for row in csv.reader(open(f_name, newline=''))]
     return out
@@ -146,6 +151,40 @@ def get_activate_time(rungTouch_arr, col = "touch_0x5A", num_sensors = 10):
 def flatten(list_of_lists):
     return [item for sublist in list_of_lists for item in sublist]
 
+def get_rungTouch_interval(decimal_list, start_time = 0):
+    # first, revert the decimal representation of 10 rung touch back to binary
+    # It's a 10 rung * number of samples 2D list
+    recovered_touch = np.zeros((num_rungs, len(decimal_list)))
+    for i, touch in enumerate(decimal_list):
+        if touch > (2 ** num_rungs + 1): # at the beginning of each recording, the SDA communication gives out big numbers, ignore it
+            continue
+        binary_rep = f'{touch:0{num_rungs}b}'
+        for j in range(num_rungs):
+            if binary_rep[num_rungs - j - 1] == '1': # 0000000001 means rung 1 was touch, need to revert it
+                recovered_touch[j][i] = 1
+    # now get the inverval of touch for each rung
+    touch_intervals = [find_ranges(rung, offset=start_time) for rung in recovered_touch]
+    out_intervals = []
+    for rung in touch_intervals:
+        out_intervals.append([x for x in rung if x[1] - x[0] < 60 * rung_sampling_Hz]) # if a rung is touch for more than a minute, it's not likely to be a mouse touching it
+    return out_intervals
+
+def overlap_merging(list_of_tuples, grace_value = 0):
+    sorted_list = sorted(list_of_tuples, key=lambda x: x[0])
+    merged_list = []
+    for start, end in sorted_list:
+        if not merged_list or start > merged_list[-1][1] + grace_value:
+            merged_list.append((start, end))
+        else:
+            merged_list[-1] = (merged_list[-1][0], max(merged_list[-1][1], end))
+    return merged_list
+
+def jitter_free_TI(rungTouch_arr, start, end, side = "0x5A", grace = 50): # TI: touch interval
+    ''' assumes that an animal cannot touch -> lift -> touch again in less than 50 milli seconds'''
+    ten_rung_touch = get_rungTouch_interval(rungTouch_arr[f"touch_{side}"][start:end], start_time = start)
+    merged_touch = [overlap_merging(x, grace_value=grace) for x in ten_rung_touch]
+    return(merged_touch)
+
 def get_sync_start_duration(df, sample_freq, sync_col=1, offset = 0):
     sync_signal = [int(x[sync_col]) for x in df]
     sync_frames = find_ranges(sync_signal, offset = offset)
@@ -159,7 +198,7 @@ def get_timestamp_df(ts_file):
     return df
 
 def alignment_core(rung_sync, vid_sync):
-    assert len(rung_sync) < len(vid_sync), f"I assume len(rung_sync) < len(vid_sync), but I got {len(rung_sync)} and {len(vid_sync)}"
+    assert len(rung_sync) <= len(vid_sync), f"I assume len(rung_sync) < len(vid_sync), but I got {len(rung_sync)} and {len(vid_sync)}"
     short_arr = [x[1] for x in rung_sync]
     long_arr = [x[1] for x in vid_sync]
     min_diff = float('inf')
@@ -199,15 +238,21 @@ def align_to_videos(rungTouch_arr, timestamps_files_times, camera): # camera mus
         for file_time in timestamps_files_times:
             ts_df += read_csv(file_time[0])[1:]
         vid_sync = get_sync_start_duration(ts_df, fps, offset = int(ts_df[0][-1]))
+        if len(rung_sync) > len(vid_sync):
+            print(f"I assume len(rung_sync) < len(vid_sync), but I got {len(rung_sync)} and {len(vid_sync)}, failed")
+            return sync_missing, "more_rung_sync_than_vid_sync", rungTouch_arr
         sync_mat, min_diff, best_shift = alignment_core(rung_sync, vid_sync)
     else:
         for num_pulse in range(3):
-            video_sync = []
+            vid_sync = []
             for i, file_time in enumerate(timestamps_files_times):
-                video_sync += get_sync_start_duration(read_csv(file_time[0])[1:], fps)
+                vid_sync += get_sync_start_duration(read_csv(file_time[0])[1:], fps)
                 if i == sync_missing:
-                    video_sync += [append_syn_pulse] * num_pulse
-            tmp_sync_mat, tmp_min_diff, tmp_best_shift = alignment_core(rung_sync, video_sync)
+                    vid_sync += [append_syn_pulse] * num_pulse
+            if len(rung_sync) > len(vid_sync):
+                print(f"I assume len(rung_sync) < len(vid_sync), but I got {len(rung_sync)} and {len(vid_sync)},failed")
+                return sync_missing, "more_rung_sync_then_vid_sync", rungTouch_arr
+            tmp_sync_mat, tmp_min_diff, tmp_best_shift = alignment_core(rung_sync, vid_sync)
             if min_diff < tmp_min_diff:
                 sync_mat, min_diff, best_shift = tmp_sync_mat, tmp_min_diff, tmp_best_shift
     if min_diff > 12:
@@ -215,6 +260,7 @@ def align_to_videos(rungTouch_arr, timestamps_files_times, camera): # camera mus
         print(vid_sync)
         print("here is rung sync")
         print(rung_sync)
+        return sync_missing, "sync_error_too_great", rungTouch_arr
     else:
         sc_sync, pulse_length_sync = sync_mat # sc_sync for "sample count sync"
         for i in range(len(sc_sync) - 1):
@@ -222,7 +268,7 @@ def align_to_videos(rungTouch_arr, timestamps_files_times, camera): # camera mus
                 sample_range = np.arange(sc_sync[i][0], sc_sync[i+1][0] + 1).astype("int")
                 cam_frame_range = np.linspace(sc_sync[i][1], sc_sync[i+1][1], len(sample_range))
                 rungTouch_arr[f'frame_{camera}'][sample_range] = cam_frame_range
-    return sync_missing, rungTouch_arr
+    return sync_missing, "good", rungTouch_arr
 
 root = "/media/bs001r/watchtower_tmp/cage3"
 rungTouch_file = f'{root}/touch_digital/cage3-ladder_startAt_2024-08-21_20-18-53_digital.csv'

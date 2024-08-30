@@ -56,7 +56,11 @@ done
 done
 
 ## to count frames in a video
+
+for f in camera1_videos/*; do
 ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of default=nokey=1:noprint_wrappers=1 $f
+done
+
 
 ## to stream video remotely
 libcamera-vid --framerate 60 --awbgains 1,1.5 -o focus.h264 -t 1000; scp focus.h264 jimmy.zhong@marvin.wustl.edu:/media/bs001r/watchtower_tmp/RCC00015
@@ -69,6 +73,12 @@ python3 ~/Desktop/J_tower_scripts/auto_csvWriter_with_pulse.py
 ssh cage1-ladder@128.252.128.145
 ssh cage1-camera1@128.252.76.131
 ssh cage1-camera2@128.252.76.136
+
+ps aux | grep -i camera
+avahi        571  0.4  0.0  11056  6896 ?        Ss   Aug20  62:51 avahi-daemon: running [cage3-camera1.local]
+root      443390  0.2  0.1  19468  9600 ?        Ss   01:41   0:00 sshd: cage3-camera1 [priv]
+cage3-c+  443396  0.0  0.0  19728  6556 ?        S    01:41   0:00 sshd: cage3-camera1@pts/0
+cage3-c+  443433  0.0  0.0   6088  2048 pts/0    S+   01:42   0:00 grep --color=auto -i camera
 
 cage2:
 ssh cage2-ladder@128.252.128.98
@@ -103,3 +113,9 @@ mkdir ${cage_name}
 for f in cross_clips touch_digital camera1_videos camera2_videos camera1_video_timestamps camera2_video_timestamps; do
 mkdir ${cage_name}/$f
 done
+
+
+cage2-camera2 # fixed at 6:50 saturday
+cage1-camera2 
+
+cage1-camera1 retsrated

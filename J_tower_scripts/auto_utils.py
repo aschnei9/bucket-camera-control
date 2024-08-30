@@ -21,21 +21,28 @@ def write_log(log_file, msg):
         file.write(msg)
 
 def upload_file_helper(file, log_file, destination, remove=True):
-    result = subprocess.run(["scp", file, f"jimmy.zhong@marvin.wustl.edu:{destination}"])
-    if result.returncode == 0:
+    try:
+        result = subprocess.run(
+            ["scp", file, f"jimmy.zhong@marvin.wustl.edu:{destination}"], 
+            check=True  # This will raise an exception if the command fails
+        )
         msg = f"{file} uploaded successfully to {destination}"
         if remove:
-            subprocess.run(["rm", file])
+            subprocess.run(["rm", file], check=True)
             write_log(log_file, f"{msg}. Removed!!! \n")
         else:
             write_log(log_file, f"{msg}.\n")
-    else:
-        write_log(log_file, f"Failed to upload {file}.\n")
+    except subprocess.CalledProcessError as e:
+        write_log(log_file, f"Failed to upload {file}. Error: {e}\n")
+    except Exception as e:
+        write_log(log_file, f"Unexpected error: {e}\n")
 
 def upload_file(file, log_file, destination, remove=True):
     ''' Records a video and starts an upload in a separate thread while continuing recording. '''
+    time.sleep(15)
     upload_thread = threading.Thread(target=upload_file_helper, args=(file, log_file, destination, remove))
     upload_thread.start()
+    upload_thread.join() # Ensure the main thread waits for the upload to complete
 
 MPR121_SOFTRESET = 0x80
 MPR121_ECR = 0x5E

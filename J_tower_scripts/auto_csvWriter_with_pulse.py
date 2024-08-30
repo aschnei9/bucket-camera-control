@@ -2,6 +2,7 @@ from smbus2 import SMBus
 import time
 import RPi.GPIO as GPIO
 import csv
+import sys
 from auto_utils import validate_rungs, get_hostname, get_str_now, upload_file, reset_mpr121, write_log
 
 sample_freq = 1000 # Hz
@@ -13,10 +14,16 @@ light_pin = 10
 sync_pin = 19
 start_pin = 20
 
-device = get_hostname()
-cage_num = device.split("-")[0]
-upload_root = f"/media/bs001r/watchtower_tmp/{cage_num}"
-print(f"I am {device}, and I will upload my csv to {upload_root}")
+try:
+    if len(sys.argv) < 2:
+        raise ValueError("Please provide animal_name.")
+    animal_name = sys.argv[1].strip()
+    upload_root = f"/media/bs001r/watchtower_tmp/{animal_name}"
+    log_file = f"log_{animal_name}_{get_str_now()}.txt"
+    print(f"I will upload my csv to {upload_root}")
+except ValueError as e:
+    print(f"Error: {e}")
+    sys.exit(1)
 
 reset_mpr121(0x5B)
 # validate_rungs(0x5B, "B")
@@ -64,13 +71,19 @@ def record_digital(out_file, sampling_duration = 1800): # seconds, 30 minutes
     out_csv.close()
     return too_slow, nrow
 
-GPIO.setmode(GPIO.BCM)
-GPIO.setup(sync_pin, GPIO.IN, pull_up_down=GPIO.PUD_DOWN)
-GPIO.setup(light_pin, GPIO.IN)
-GPIO.setup(start_pin, GPIO.IN)
-GPIO.setup(beam_left, GPIO.IN, pull_up_down=GPIO.PUD_DOWN)
-GPIO.setup(beam_middle, GPIO.IN, pull_up_down=GPIO.PUD_DOWN)
-GPIO.setup(beam_right, GPIO.IN, pull_up_down=GPIO.PUD_DOWN)
+try:
+    GPIO.setmode(GPIO.BCM)
+    GPIO.setup(sync_pin, GPIO.IN, pull_up_down=GPIO.PUD_DOWN)
+    GPIO.setup(light_pin, GPIO.IN)
+    GPIO.setup(start_pin, GPIO.IN)
+    GPIO.setup(beam_left, GPIO.IN, pull_up_down=GPIO.PUD_DOWN)
+    GPIO.setup(beam_middle, GPIO.IN, pull_up_down=GPIO.PUD_DOWN)
+    GPIO.setup(beam_right, GPIO.IN, pull_up_down=GPIO.PUD_DOWN)
+except ValueError as e:
+    print("Did you reinstall the new (not old) rpi-lgpio package?")
+    print("Or did you clean up the last GPIO pin session?")
+    print(f"Error: {e}")
+    sys.exit(1)
 
 # try:
 #     # validate_beams
@@ -90,13 +103,19 @@ GPIO.setup(beam_right, GPIO.IN, pull_up_down=GPIO.PUD_DOWN)
 #     exit(1)
 print("Beam validation completed successfully.")
 
-i2c_bus = SMBus()
-i2c_bus.open(1)
-log_file = f"log_{device}_{get_str_now()}.txt"
+try:
+    i2c_bus = SMBus()
+    i2c_bus.open(1)
+except ValueError as e:
+    print("Failed to open i2c communcation, did you do")
+    print('1. sudo raspi-config => navigate to "Interfacing Options". Select I2C and enable it.')
+    print('2. sudo nano /boot/firmware/config.txt => jack up the clock rate to 400kHz, using "dtparam=i2c_arm=on,i2c_arm_baudrate=400000" ???')
+    print(f"Error: {e}")
+    sys.exit(1)
 
 try:
     while True:
-        out_file = f"{device}_startAt_{get_str_now()}_digital.csv"
+        out_file = f"{animal_name}_startAt_{get_str_now()}_digital.csv"
         write_log(log_file, f"writing to {out_file}, light_pin: {GPIO.input(light_pin)}, sync_pin: {GPIO.input(sync_pin)} \n")
         too_slow, nrow = record_digital(out_file)
         upload_file(out_file, log_file, f"{upload_root}/touch_digital/.")

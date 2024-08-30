@@ -4,16 +4,12 @@ import numpy as np
 import pickle
 import sys
 
-root, video_path, video_ts_path, ladder_csv_prefix = None, None, None, None # needs to know which cage
+root, video_path, video_ts_path, ladder_csv_prefix = None, None, None, None # needs to know which animal
 
-def initialized_variables(cage):
+def initialized_variables(file_base, animal):
     global root, video_path, video_ts_path, ladder_csv_prefix
-    root = f"/media/bs001r/watchtower_tmp/{cage}"
-    camear1_vid_path = f"{root}/camera1/videos"
-    camera1_ts_path = f"{root}/camera1/video_timestamps"
-    camera2_vid_path = f"{root}/camera2/videos"
-    camera2_ts_path = f"{root}/camera2/video_timestamps"
-    ladder_csv_prefix = f"{root}/touch_digital/{cage}-ladder_startAt_"
+    root = f"{file_base}/{animal}"
+    ladder_csv_prefix = f"{root}/touch_digital/{animal}-ladder_startAt_"
 
 def get_mean(phase_touches, antiphase_touches, s_idx, e_idx):
     all_touch_tuples = flatten(phase_touches[s_idx:e_idx] + antiphase_touches[s_idx:e_idx])
@@ -39,24 +35,6 @@ def get_touch_direction(phase_touches, antiphase_touches):
         print("right to left")
         return 0
 
-def get_rungTouch_interval(decimal_list, start_time = 0):
-    # first, revert the decimal representation of 10 rung touch back to binary
-    # It's a 10 rung * number of samples 2D list
-    recovered_touch = np.zeros((num_rungs, len(decimal_list)))
-    for i, touch in enumerate(decimal_list):
-        if touch > (2 ** num_rungs + 1): # at the beginning of each recording, the SDA communication gives out big numbers, ignore it
-            continue
-        binary_rep = f'{touch:0{num_rungs}b}'
-        for j in range(num_rungs):
-            if binary_rep[num_rungs - j - 1] == '1': # 0000000001 means rung 1 was touch, need to revert it
-                recovered_touch[j][i] = 1
-    # now get the inverval of touch for each rung
-    touch_intervals = [find_ranges(rung, offset=start_time) for rung in recovered_touch]
-    out_intervals = []
-    for rung in touch_intervals:
-        out_intervals.append([x for x in rung if x[1] - x[0] < 60 * rung_sampling_Hz]) # if a rung is touch for more than a minute, it's not likely to be a mouse touching it
-    return out_intervals
-
 def find_cross_gap(touch_interval_0x5A, touch_interval_0x5B):
     # air crosses are only calculated in the middle 6 rungs
     flattened_intervals = flatten(touch_interval_0x5A[3:7] + touch_interval_0x5B[3:7])
@@ -79,16 +57,6 @@ def get_start_index_of_value(array, val):
             start_indices.append(i)
     return start_indices
 
-def overlap_merging(list_of_tuples, grace_value = 0):
-    sorted_list = sorted(list_of_tuples, key=lambda x: x[0])
-    merged_list = []
-    for start, end in sorted_list:
-        if not merged_list or start > merged_list[-1][1] + grace_value:
-            merged_list.append((start, end))
-        else:
-            merged_list[-1] = (merged_list[-1][0], max(merged_list[-1][1], end))
-    return(merged_list)
-
 def get_closest_before(list_of_tuples, val):
     tuples_before = [x for x in list_of_tuples if x[0] < val]
     if not tuples_before:
@@ -103,24 +71,14 @@ def get_closest_after(list_of_tuples, val):
     else:
         return min(tuples_after, key=lambda x: x[1] - val)
 
-def is_intersect(interval1, interval2):
-    start1, end1 = interval1
-    start2, end2 = interval2
-    return start1 <= end2 and end1 >= start2
-
 def get_onLadder_interval_during_beamBreak(beam_interval, edge_touch_interval):
-    start, end = beam_interval
+    if len(beam_interval) != 2:
+        print("hey", beam_interval)
     # touch_interval has a length of 4 (each list is for 4 rungs in an edge)
     touches_during_beam = [ti for ti in flatten(edge_touch_interval) # ti: touch interval
                             if is_intersect(beam_interval, ti)]
     onLadder_during_beam = overlap_merging(touches_during_beam)
     return onLadder_during_beam
-
-def jitter_free_TI(rungTouch_arr, start, end, side = "0x5A", grace = 50): # TI: touch interval
-    ''' assumes that an animal cannot touch -> lift -> touch again in less than 50 milli seconds'''
-    ten_rung_touch = get_rungTouch_interval(rungTouch_arr[f"touch_{side}"][start:end], start_time = start)
-    merged_touch = [overlap_merging(x, grace_value=grace) for x in ten_rung_touch]
-    return(merged_touch)
 
 def get_valid_crosses_range(rungTouch_arr, save_obj):
     all_touches = save_obj['touch_interval_0x5A'] + save_obj['touch_interval_0x5B']
@@ -147,8 +105,14 @@ def get_valid_crosses_range(rungTouch_arr, save_obj):
             "left_beam_broken_after" : l_beam_after,
             "right_beam_broken_after" : r_beam_after,
         }
+        if (not l_beam_after and not r_beam_after) or (not l_beam_before) and (not r_beam_before):
+            msg = f"cross spam between 2 digital files, skip. middle beam broekn at {middle_beam_broken}\n"
+            msg += f"beam broken before: {l_beam_before}, {l_beam_before}\n"
+            msg += f"beam broken after: {l_beam_after}, {l_beam_after}\n"
+            print(msg)
+            continue
         direction, enter_right, exit_right = "error", "error", "error"
-        if (l_beam_before or r_beam_before) and (l_beam_after, r_beam_after):
+        if (l_beam_before or r_beam_before) and (l_beam_after or r_beam_after):
             # for before the broken middle beam
             if l_beam_before and (not r_beam_before):
                 enter_right = False
@@ -164,7 +128,11 @@ def get_valid_crosses_range(rungTouch_arr, save_obj):
             else:
                 exit_right = (l_beam_after[0] > r_beam_after[0])
         if enter_right == "error" or exit_right == "error":
-            print(f"cross spam between 2 digital files, skip: {enter_right}, {exit_right}, {direction}")
+            msg = f"this cross is weird. middle beam broekn at {middle_beam_broken}\n"
+            msg += f"beam broken before: {l_beam_before}, {l_beam_before}\n"
+            msg += f"beam broken after: {l_beam_after}, {l_beam_after}\n"
+            print(msg)
+            print(f'enter_right: {enter_right}; exit_right {exit_right}')
             continue
         if not enter_right and exit_right:
             direction = "left_to_right"
@@ -174,10 +142,6 @@ def get_valid_crosses_range(rungTouch_arr, save_obj):
             direction = "left_enter_uturn"
         elif enter_right and exit_right:
             direction = "right_enter_uturn"
-        else:
-            print(f"this cross is wrong, middle beam broke at {middle_beam_broken}")
-            print(f'enter {"right" if enter_right else "left"}; exit {"right" if exit_right else "left"}')
-            continue
         side_beam_pre = r_beam_before if enter_right else l_beam_before
         side_beam_post = r_beam_after if exit_right else l_beam_after
         onLadder_during_pre_beam = get_onLadder_interval_during_beamBreak(side_beam_pre, all_touches)
@@ -208,6 +172,9 @@ def get_valid_crosses_range(rungTouch_arr, save_obj):
             cd["cross_start"] = side_beam_pre[0]
         cd["direction"] = f"{err_msg}{direction}"
         cd["cross_duration"] = (cd["cross_end"] - cd["cross_start"])/rung_sampling_Hz
+        if cd["cross_duration"] < 0.2:
+            print(f"The duration is too short: {cd['cross_duration']} problematic, skip.")
+            continue
         cd["touch_interval_0x5A"] = jitter_free_TI(rungTouch_arr, cd["cross_start"], cd["cross_end"] + 1, side = "0x5A")
         cd["touch_interval_0x5B"] = jitter_free_TI(rungTouch_arr, cd["cross_start"], cd["cross_end"] + 1, side = "0x5B")
         valid_crosses.append(cd)
@@ -248,14 +215,18 @@ def fill_video_attribute(cam, videofile_start_end, c_dict, rungTouch_arr):
         c_dict[f"inVideo_frame_start_end_{cam}"] = [(s_frame_idx, s_video_last_frame), (1, e_frame_idx)]
     return c_dict
 
-cage = "cage2"
-rungTouch_file= f"/media/bs001r/watchtower_tmp/{cage}/touch_digital/cage2-ladder_startAt_2024-08-26_01-34-21_digital.csv"
+# animal = "cage2"
+# rungTouch_file= f"/media/bs001r/watchtower_tmp/{animal}/touch_digital/{animal}-ladder_startAt_2024-08-23_11-48-16_digital.csv"
 
-def generate_cross_obj(rungTouch_file, cage):
-    initialized_variables(cage)
-    rungTouch_arr = create_align_matrix(rungTouch_file)
+# rungTouch_obj_file = '/media/bs001r/watchtower_tmp/cage1/rungTouch_objs/rungTouch_cage1_2024-08-31_19-02-30_To_2024-08-31_19-32-30.pkl'
+# with open(rungTouch_obj_file, 'rb') as f:
+#     rungTouch_obj = pickle.load(f)
+
+def generate_cross_obj(rungTouch_file, file_base, animal):
+    initialized_variables(file_base, animal)
     start_time = rungTouch_file.replace(ladder_csv_prefix, "").replace(ladder_csv_postfix, "")
     start_datetime = datetime.strptime(start_time, "%Y-%m-%d_%H-%M-%S")
+    rungTouch_arr = create_align_matrix(rungTouch_file)
     time_past = round( len(rungTouch_arr['sample_idx']) / rung_sampling_Hz )
     end_datetime = start_datetime + timedelta(seconds=time_past)
     start_str = start_datetime.strftime('%Y-%m-%d_%H-%M-%S')
@@ -269,33 +240,30 @@ def generate_cross_obj(rungTouch_file, cage):
         "end_date_time": end_datetime,
         "valid_crosses" : [] # a list of cross dictionaries
         }
-    # print(save_obj["touch_interval_0x5A"], "\n\n\n", save_obj["touch_interval_0x5B"])
+    valid_cross_dicts = get_valid_crosses_range(rungTouch_arr, save_obj)
     for camera, side in zip(["camera1", "camera2"], ["videos_0x5B", "videos_0x5A"]):
         timestamps_files_times = find_video_timestamps(f"{root}/{camera}_video_timestamps", start_time)
         if timestamps_files_times:
-            sync_missing, rungTouch_arr = align_to_videos(rungTouch_arr, timestamps_files_times, camera)
-            save_obj[side] = "sync_missing" if sync_missing else [x[0] for x in timestamps_files_times] # save only the filename
+            f_idx, align_status, rungTouch_arr = align_to_videos(rungTouch_arr, timestamps_files_times, camera)
+            save_obj[f"{side}_file_index_of_missing_sync"] = f_idx
+            save_obj[f"{side}_status"] = align_status
+            save_obj[side] = [x[0] for x in timestamps_files_times] # save only the filename
+            if align_status == "good":
+                frame_range = get_frame_file_range(save_obj[side])
+                for cross_dict in valid_cross_dicts:
+                    cross_dict['rungTouch_obj_start'] = start_str
+                    cross_dict = fill_video_attribute(camera, frame_range, cross_dict, rungTouch_arr)
+                    save_obj["valid_crosses"].append(cross_dict)
+            else:
+                print("video alignment not good, don't cut video")
     for info_tuple in [("touch_0x5A", num_rungs), ("touch_0x5B", num_rungs),
                         ("beam_state", 3), ("light_state", 1), ("sync_signal", 1)]:
         device, num_sensors = info_tuple
         save_obj[f"{device}_activate_seconds"] = get_activate_time(rungTouch_arr, device, num_sensors)
-    valid_cross_dicts = get_valid_crosses_range(rungTouch_arr, save_obj)
-    camera1_frame_file_range = get_frame_file_range(save_obj['videos_0x5B']) if save_obj['videos_0x5B'] else None
-    camera2_frame_file_range = get_frame_file_range(save_obj['videos_0x5A']) if save_obj['videos_0x5A'] else None
-    for cross_dict in valid_cross_dicts:
-        cross_dict['rungTouch_obj_start'] = start_str
-        if cross_dict['cross_duration'] > 120:
-            print(f"cross over 2 mins, very unlikely")
-            print(cross_dict)
-        if save_obj['videos_0x5B']:
-            cross_dict = fill_video_attribute("camera1", camera1_frame_file_range, cross_dict, rungTouch_arr)
-        if save_obj['videos_0x5A']:
-            cross_dict = fill_video_attribute("camera2", camera2_frame_file_range, cross_dict, rungTouch_arr)
-        save_obj["valid_crosses"].append(cross_dict)
-    obj_fname = f"{root}/cross_clips/rungTouch_{cage}_{start_str}_To_{end_str}.pkl"
+    obj_fname = f"{root}/cross_clips/rungTouch_{animal}_{start_str}_To_{end_str}.pkl"
     with open(obj_fname, 'wb') as f:
         pickle.dump(save_obj, f)
     print(f"{obj_fname} has {len(save_obj['valid_crosses'])} crosses. Successfully written!")
     return obj_fname, save_obj
 
-# obj_fname, save_obj = generate_cross_obj(rungTouch_file, cage)
+# obj_fname, save_obj = generate_cross_obj(rungTouch_file, animal)

@@ -66,7 +66,7 @@ def cut_cross_clips(cut_dicts, camera, cage, rungTouch_obj_start):
                         print(f"written {len(videos_written)}th video: {short_fname} at frame {frame_num}")
                     to_delete = cross
                     cut_dict['cross_frames'] = []
-                    del cut_dict['cross_frames']
+                    # del cut_dict['cross_frames']
     return videos_written
 
 def count_lines(filename):
@@ -111,18 +111,17 @@ def get_cut_dict(cross_dict, camera):
     return cut_dict
 
 def extract_cross_clips(cross_dicts, camera, cage, rungTouch_obj_start):
-    cut_dicts = 0
+    cut_dicts = {}
     for cross_dict in cross_dicts:
-        if cross_dict["cross_duration"] < 120:
-            cd = get_cut_dict(cross_dict, camera)
-            if cd:
-                cut_dicts[cd['cross_start_end']] = cd
-        else:
-            print("This cross is too long, skipping")
-            print(cross_dict)
+        if cross_dict["cross_duration"] > 60:
+            print(f"This cross is too long: {cross_dict['cross_duration']}, skipping")
+            continue
+        cd = get_cut_dict(cross_dict, camera)
+        if cd:
+            cut_dicts[cd['cross_start_end']] = cd
     if len(cut_dicts) == 0:
         print("no cross to cut, stop here")
-        return 0 # error status 0 -> no error
+        return [[], {}] # error status 0 -> no error
     else:
         clips = cut_cross_clips(cut_dicts, camera, cage, rungTouch_obj_start)
         return clips, cut_dicts

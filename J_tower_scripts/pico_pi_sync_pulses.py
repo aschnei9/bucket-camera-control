@@ -14,7 +14,7 @@ from machine import Pin, PWM
 import utime
 import random
 
-pulse_lengths = [1, 1.5, 2, 2.5, 3, 3.5, 4] # Choose a random value from the list
+random.seed(42)
 pulse_len = 10 # 10 second each pulse
 cycle_len = 900 # 15 minutes start a new video
 
@@ -37,9 +37,18 @@ def pulse(pin1, duration):
     pin1.value(0)
     led_pin.value(0)
 
+# for frame triggering
+frame_trigger_pin = PWM(Pin(16))
+framerate = 60
+shutter = 6000 # In microseconds
+
+frame_length = 1000000 / framerate
+frame_trigger_pin.freq(framerate)
+frame_trigger_pin.duty_u16(int((1 - (shutter - 14) / frame_length) * 65535))
+
 start_time = utime.time()
 start_signal_len = 3
-next_pusle_len = pulse_lengths[0]
+next_pusle_len = random.randint(2, 10)/2
 next_pulse = start_time + start_signal_len
 next_cycle = start_time
 
@@ -53,14 +62,7 @@ while True:
         update_light(bright_threhold = 23000) # 35000
         next_pulse += pulse_len
     else:
-        next_pusle_len = random.choice(pulse_lengths)
+        next_pusle_len = random.randint(2, 10)/2
 
-while True:
-    pulse(start_pin, 5)
-    update_light(bright_threhold = 23000)
-    for i in range(180): # for 1800s each recording
-        update_light(bright_threhold = 23000)
-        this_pulse = random.choice(pulse_lengths)
-        pulse(sync_pin, this_pulse)
-        utime.sleep(pulse_len - this_pulse)
-    utime.sleep(5)
+
+

@@ -1,0 +1,113 @@
+#!/bin/bash
+
+device=$HOSTNAME
+cage_num=${device%%-*}
+camera=${device#*-}
+tmux_session="recording"
+csv_suffix="_sync_timestamp.csv"
+sleep_time=12
+remote="jimmy.zhong@marvin.wustl.edu"
+last_frame=0
+
+sudo bash -c 'echo 1 > /sys/module/imx296/parameters/trigger_mode'
+# Array to keep track of background PIDs
+PIDS=()
+
+cleanup() {
+    for pid in "${PIDS[@]}"; do
+        kill "$pid" 2>/dev/null
+    done
+    tmux kill-session -t $tmux_session
+    pkill python3
+    libcamera-vid -t 300 >/dev/null # refresh the camera
+}
+
+ctrl_c_exit() {
+    echo "Interrupt received. Closing tmux session and terminating background processes..."
+    cleanup
+    exit 1
+}
+
+wait_or_upload() {
+    old_csv=$(find . -name "$csv_f" -type f -not -newermt "$(date -d '12 seconds ago' '+%Y-%m-%d %H:%M:
+%S')")
+    if [ -z "$old_csv" ]; then
+        return 0 # don't do anything, wait
+    fi
+    for csv_file in $old_csv; do
+        if grep -q "$csv_file" $failed_upload; then
+            continue  # Skip to the next iteration of the for loop
+        fi
+        vid_file=$(echo $csv_file | sed "s/$csv_suffix$/.h264/") # that extra $ matches the end of the file
+        # use && to ensure only remove when it was succesfully uploaded
+        echo "uploading $csv_file and $vid_file"
+        scp $csv_file ${remote}:${ts_upload}
+        if [ $? -eq 0 ]; then
+            rm $csv_file
+        else
+            echo $csv_file >> $failed_upload
+            echo "SCP failed to upload $csv_file to $ts_upload, skip remove"
+        fi
+        sleep $sleep_time
+        scp $vid_file ${remote}:${vid_upload}
+        if [ $? -eq 0 ]; then
+            rm $vid_file
+        else
+            echo "SCP failed to upload $vid_file to $vid_upload, skip remove"
+        fi
+    done
+}
+
+start_recording() {
+    tmux new-session -d -s $tmux_session "python3 Desktop/J_tower_scripts/frame_trigger_continuous_video.py $animal_name $last_frame"
+}
+
+restart_recording() {
+    echo "Restarting recording..."
+    cleanup
+    start_recording
+    sleep $sleep_time
+}
+
+if [ -z "$1" ]; then
+    echo "Error: please tell me which animal are you recording. E.g. RCC00021"
+    exit 1
+else
+    animal_name="$1"
+    upload_root="/media/bs001r/watchtower_tmp/${animal_name}"
+    ts_upload="${upload_root}/${camera}_video_timestamps"
+    vid_upload="${upload_root}/${camera}_videos"
+    csv_f=${animal_name}-${camera}*${csv_suffix}
+    camera_f=${animal_name}-${camera}*.h264
+    echo "Doing: ${animal_name}:"
+    echo "CSV search string: ${csv_f}"
+    echo "upload to: ${ts_upload} ,"
+    echo "and ${vid_upload}"
+    ssh "$remote" "mkdir -p $ts_upload"
+    ssh "$remote" "mkdir -p $vid_upload"
+fi
+
+if [[ -f $camera_f ]]; then
+    rm $camera_f
+    rm $csv_f
+fi
+
+# Set up a trap to catch the SIGINT (Ctrl+C) signal
+trap ctrl_c_exit SIGINT
+failed_upload="failed_upload_$(date '+%Y-%m-%d_%H-%M-%S').txt"
+echo "failed:" > $failed_upload
+start_recording
+
+while true; do
+    sleep $sleep_time
+    latest_csv=$(ls -t $csv_f | head -n 1)
+    if [[ -z "$latest_csv" ]]; then
+        echo "No CSV files found!"
+        restart_recording
+    else
+        last_frame=$( tail -n 1 $csv_f | awk -F ',' '{print $3}' )
+        wait_or_upload &
+        PIDS+=($!)
+    fi
+done
+

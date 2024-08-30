@@ -280,8 +280,8 @@ def generate_cross_obj(rungTouch_file, cage):
         device, num_sensors = info_tuple
         save_obj[f"{device}_activate_seconds"] = get_activate_time(rungTouch_arr, device, num_sensors)
     valid_cross_dicts = get_valid_crosses_range(rungTouch_arr, save_obj)
-    camera1_frame_file_range = get_frame_file_range(save_obj['videos_0x5B'])
-    camera2_frame_file_range = get_frame_file_range(save_obj['videos_0x5A'])
+    camera1_frame_file_range = get_frame_file_range(save_obj['videos_0x5B']) if save_obj['videos_0x5B'] else None
+    camera2_frame_file_range = get_frame_file_range(save_obj['videos_0x5A']) if save_obj['videos_0x5A'] else None
     for cross_dict in valid_cross_dicts:
         cross_dict['rungTouch_obj_start'] = start_str
         if cross_dict['cross_duration'] > 120:
@@ -292,7 +292,7 @@ def generate_cross_obj(rungTouch_file, cage):
         if save_obj['videos_0x5A']:
             cross_dict = fill_video_attribute("camera2", camera2_frame_file_range, cross_dict, rungTouch_arr)
         save_obj["valid_crosses"].append(cross_dict)
-        obj_fname = f"{root}/cross_clips/rungTouch_{cage}_{start_str}_To_{end_str}.pkl"
+    obj_fname = f"{root}/cross_clips/rungTouch_{cage}_{start_str}_To_{end_str}.pkl"
     with open(obj_fname, 'wb') as f:
         pickle.dump(save_obj, f)
     print(f"{obj_fname} has {len(save_obj['valid_crosses'])} crosses. Successfully written!")

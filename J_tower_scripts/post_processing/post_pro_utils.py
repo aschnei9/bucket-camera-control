@@ -175,6 +175,8 @@ def alignment_core(rung_sync, vid_sync):
     sync_mat = np.array([rung_sync, vid_sync_aligned]).T
     return sync_mat, min_diff, best_shift
 
+# sync_mat, min_diff, best_shift = alignment_core(rung_sync, vid_sync)
+
 def align_to_videos(rungTouch_arr, timestamps_files_times, camera): # camera must be "camera1" or "camera2"
     sync_missing, sm_error_code = 0, -33
     append_syn_pulse = (sm_error_code, 3) # start at -33 sample (undefined), last 3 seconds

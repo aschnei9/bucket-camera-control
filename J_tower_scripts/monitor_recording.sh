@@ -18,6 +18,7 @@ restart_recording() {
     scp $csv_f ${upload_root}/${camera}_video_timestamps && rm $csv_f
     scp ${device}*.h264 ${upload_root}/${camera}_videos && rm ${device}*.h264
     } &
+    libcamera-vid -t 500 # refresh the camera
     tmux new-session -d -s $tmux_session "python3 Desktop/J_tower_scripts/continuous_video.py $last_frame"
     sleep $sleep_time
 }

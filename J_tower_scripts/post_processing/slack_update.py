@@ -3,11 +3,11 @@ import requests
 import os
 import time
 from post_pro_utils import *
-from gen_cross_objs import generate_cross_obj
-from extract_cross_clips import cut_video_from_rungTouch_obj
+from gen_cross_objs import *
+from extract_cross_clips import *
+import pickle
 
 base = "/media/bs001r/watchtower_tmp"
-done_list = []
 
 def get_recent_files(folder_path):
     global msg
@@ -16,7 +16,7 @@ def get_recent_files(folder_path):
         file_path = os.path.join(folder_path, filename)
         if os.path.isfile(file_path):
             file_mod_time = os.path.getmtime(file_path)
-            if current_time - file_mod_time <= 30 * 60: # 30 minutes
+            if 7 * 60 <= current_time - file_mod_time <= 37 * 60: # 30 minutes
                 new_files.append(filename)
     return new_files
 
@@ -41,6 +41,7 @@ device_dict = {
     'cage3-camera2' : 'cage3-camera2@128.252.76.16'
 }
 
+done_list = []
 def main():
     global msg
     global done_list
@@ -61,14 +62,15 @@ def main():
                 valid_crosses = cross_obj['valid_crosses']
                 light_on = cross_obj['light_state_activate_seconds']
                 msg += f"{last_digital_f}, light activated for {light_on} seconds\n"
-                for var in ['video_0x5A', 'video_0x5B']:
+                for var in ['videos_0x5A', 'videos_0x5B']:
                     video = cross_obj[var]
+                    side = var.replace("videos_", "")
                     if video == "sync_missing":
-                        msg += f"\n \t video on {var} reported missing sync pulse \n"
+                        msg += f"\n \t video on {side} reported missing sync pulse \n"
                     if not video:
-                        camera = "camera1" if var == "video_0x5B" else "camera2"
+                        camera = "camera1" if var == "videos_0x5B" else "camera2"
                         device = f"{cage}-{camera}"
-                        msg += f"\n \t ERORR!!!!!! video on {var} is down, check: \n ssh {device_dict[device]}\n"
+                        msg += f"\n \t ERORR!!!!!! video on {side} is down, check: \n ssh {device_dict[device]}\n"
                 msg += f"\t {len(valid_crosses)} crosses, lasted {[c['cross_duration'] for c in valid_crosses]} seconds\n"
                 for device in ["touch_0x5A", "touch_0x5B", "beam_state"]:
                     msg += f"\t {device} active for {cross_obj[f'{device}_activate_seconds']} seconds \n"

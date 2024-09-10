@@ -47,9 +47,9 @@ def main():
     global msg
     global done_list
     print(len(done_list))
-    cages = ["cage1","cage2","cage3"]
-    for cage in cages:
-        digi_folder = f"{base}/{cage}/touch_digital"
+    animals = ["RCC00020", "RCC00022"]
+    for animal in animals:
+        digi_folder = f"{base}/{animal}/touch_digital"
         for last_digital_f in get_recent_files(digi_folder):
             if last_digital_f != 1:
                 if last_digital_f in done_list:
@@ -59,7 +59,7 @@ def main():
                     done_list.append(last_digital_f)
                 print(last_digital_f)
                 time.sleep(3) # make sure that the timestamp file is uploaded
-                obj_fname, cross_obj = generate_cross_obj(f"{digi_folder}/{last_digital_f}", cage)
+                obj_fname, cross_obj = generate_cross_obj(f"{digi_folder}/{last_digital_f}", base, animal)
                 valid_crosses = cross_obj['valid_crosses']
                 light_on = cross_obj['light_state_activate_seconds']
                 msg += f"{last_digital_f}, light activated for {light_on} seconds\n"
@@ -69,13 +69,13 @@ def main():
                     if video_status != "good":
                         msg += f"\n \t video on {s} is not good, status: {video_status} \n"
                     if not cross_obj[side]:
-                        device = f"{cage}-{camera}"
+                        device = f"{animal}-{camera}"
                         msg += f"\n \t ERORR!!!!!! video on {s} is down, check: \n ssh {device}@{device_dict[device]}\n"
                 msg += f"\t {len(valid_crosses)} crosses, lasted {[c['cross_duration'] for c in valid_crosses]} seconds\n"
                 for device in ["touch_0x5A", "touch_0x5B", "beam_state"]:
                     msg += f"\t {device} active for {cross_obj[f'{device}_activate_seconds']} seconds \n"
                 msg += "\n\n"
-                cut_video_from_rungTouch_obj(obj_fname, cage)
+                cut_video_from_rungTouch_obj(obj_fname, animal)
     msg += " \n --------------------------- \n "
     print(msg)
     send_slack_message()

@@ -218,10 +218,6 @@ def fill_video_attribute(cam, videofile_start_end, c_dict, rungTouch_arr):
 # animal = "cage2"
 # rungTouch_file= f"/media/bs001r/watchtower_tmp/{animal}/touch_digital/{animal}-ladder_startAt_2024-08-23_11-48-16_digital.csv"
 
-# rungTouch_obj_file = '/media/bs001r/watchtower_tmp/cage1/rungTouch_objs/rungTouch_cage1_2024-08-31_19-02-30_To_2024-08-31_19-32-30.pkl'
-# with open(rungTouch_obj_file, 'rb') as f:
-#     rungTouch_obj = pickle.load(f)
-
 def generate_cross_obj(rungTouch_file, file_base, animal):
     initialized_variables(file_base, animal)
     start_time = rungTouch_file.replace(ladder_csv_prefix, "").replace(ladder_csv_postfix, "")
@@ -253,14 +249,14 @@ def generate_cross_obj(rungTouch_file, file_base, animal):
                 for cross_dict in valid_cross_dicts:
                     cross_dict['rungTouch_obj_start'] = start_str
                     cross_dict = fill_video_attribute(camera, frame_range, cross_dict, rungTouch_arr)
-                    save_obj["valid_crosses"].append(cross_dict)
             else:
-                print("video alignment not good, don't cut video")
+                print(f"video alignment not good, don't cut for {camera}")
+    save_obj["valid_crosses"] = valid_cross_dicts
     for info_tuple in [("touch_0x5A", num_rungs), ("touch_0x5B", num_rungs),
                         ("beam_state", 3), ("light_state", 1), ("sync_signal", 1)]:
         device, num_sensors = info_tuple
         save_obj[f"{device}_activate_seconds"] = get_activate_time(rungTouch_arr, device, num_sensors)
-    obj_fname = f"{root}/cross_clips/rungTouch_{animal}_{start_str}_To_{end_str}.pkl"
+    obj_fname = f"{root}/rungTouch_objs/rungTouch_{animal}_{start_str}_To_{end_str}.pkl"
     with open(obj_fname, 'wb') as f:
         pickle.dump(save_obj, f)
     print(f"{obj_fname} has {len(save_obj['valid_crosses'])} crosses. Successfully written!")

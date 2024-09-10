@@ -9,7 +9,7 @@ sleep_time=12
 remote="jimmy.zhong@marvin.wustl.edu"
 last_frame=0
 
-sudo bash -c 'echo 1 > /sys/module/imx296/parameters/trigger_mode'
+# sudo bash -c 'echo 1 > /sys/module/imx296/parameters/trigger_mode'
 # Array to keep track of background PIDs
 PIDS=()
 
@@ -59,7 +59,7 @@ wait_or_upload() {
 }
 
 start_recording() {
-    tmux new-session -d -s $tmux_session "python3 Desktop/J_tower_scripts/frame_trigger_continuous_video.py $animal_name $last_frame"
+    tmux new-session -d -s $tmux_session "nice -n 10 ionice -c 2 -n 4 python3 Desktop/J_tower_scripts/frame_trigger_continuous_video.py $animal_name $last_frame"
 }
 
 restart_recording() {
@@ -102,8 +102,11 @@ while true; do
     sleep $sleep_time
     latest_csv=$(ls -t $csv_f | head -n 1)
     if [[ -z "$latest_csv" ]]; then
-        echo "No CSV files found!"
-        restart_recording
+        sleep 6
+        if [[ -z "$latest_csv" ]]; then # prevent the scenario where the file is uploaded, but the new file has not been written (there is a 5s delay in write)
+            echo "No CSV files found!"
+            restart_recording
+        fi
     else
         last_frame=$( tail -n 1 $csv_f | awk -F ',' '{print $3}' )
         wait_or_upload &

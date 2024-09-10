@@ -3,7 +3,7 @@ import time
 import RPi.GPIO as GPIO
 import csv
 import sys
-from auto_utils import validate_rungs, get_hostname, get_str_now, upload_file, reset_mpr121, write_log
+from auto_utils import validate_rungs, get_hostname, read_touch_status, get_str_now, upload_file, reset_mpr121, write_log
 
 sample_freq = 1000 # Hz
 step_time = 1/sample_freq
@@ -29,7 +29,7 @@ reset_mpr121(0x5B)
 # validate_rungs(0x5B, "B")
 reset_mpr121(0x5A)
 # validate_rungs(0x5A, "A")
-print("MPR121 reset to desired settings.")
+print(f"MPR121 reset to desired settings. {read_touch_status(0x5B)}, {read_touch_status(0x5A)}")
 
 '''
 The columns for the output csv is:
@@ -115,7 +115,7 @@ except ValueError as e:
 
 try:
     while True:
-        out_file = f"{animal_name}_startAt_{get_str_now()}_digital.csv"
+        out_file = f"{animal_name}-ladder_startAt_{get_str_now()}_digital.csv"
         write_log(log_file, f"writing to {out_file}, light_pin: {GPIO.input(light_pin)}, sync_pin: {GPIO.input(sync_pin)} \n")
         too_slow, nrow = record_digital(out_file)
         upload_file(out_file, log_file, f"{upload_root}/touch_digital/.")

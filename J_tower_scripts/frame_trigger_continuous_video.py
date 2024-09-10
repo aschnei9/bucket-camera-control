@@ -9,7 +9,7 @@ from auto_utils import get_hostname, get_str_now, write_log
 
 sync_pin = 21
 file_duration = 300 # 5 mins
-this_frame_ts = -1
+frame_ts_queue = []
 frame_count = -1
 try:
     if len(sys.argv) < 3:
@@ -30,8 +30,8 @@ except ValueError as e:
     sys.exit(1)
 
 def get_time_stamp(request):
-    global this_frame_ts
-    this_frame_ts = time.time()
+    global frame_ts_queue
+    frame_ts_queue.append(time.time())
 
 def graceful_exit(picam2, output_class):
     if picam2:
@@ -54,8 +54,8 @@ class SplitFileOutput(Output):
     def _start_new_recording(self):
         self.file_start_time = time.time()
         fname_base = f"{self.animal_name}-{self.camera}_{get_str_now()}"
-        self.tsfile = open(f'{fname_base}_sync_timestamp.csv', 'wb')
-        self.vidfile = open(f'{fname_base}.h264', 'w')
+        self.tsfile = open(f'{fname_base}_sync_timestamp.csv', 'w')
+        self.vidfile = open(f'{fname_base}.h264', 'wb')
         self.csv_writer = csv.writer(self.tsfile)
         self.csv_writer.writerow(["timestamp", "sync_pin", "frame_count"])
 
@@ -64,7 +64,7 @@ class SplitFileOutput(Output):
             self.vidfile.close()
             self.tsfile.close()
             self._start_new_recording()
-        global this_frame_ts
+        this_frame_ts = frame_ts_queue.pop()
         global frame_count
         frame_count += 1
         self.csv_writer.writerow([this_frame_ts, GPIO.input(sync_pin), frame_count])
@@ -83,6 +83,12 @@ picam2 = Picamera2()
 config = picam2.create_video_configuration()
 config["controls"]["ColourGains"] = (1.0, 1.5)
 config['buffer_count'] = 30
+
+frame_rate = 60 # fps
+frame_duration_limit = 1000000 // frame_rate
+config["controls"]["FrameDurationLimits"] = (frame_duration_limit, frame_duration_limit)
+config["controls"]["ColourGains"] = (1.0, 1.5)
+
 picam2.configure(config)
 picam2.pre_callback = get_time_stamp
 

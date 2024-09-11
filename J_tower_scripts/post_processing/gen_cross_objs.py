@@ -11,30 +11,6 @@ def initialized_variables(file_base, animal):
     root = f"{file_base}/{animal}"
     ladder_csv_prefix = f"{root}/touch_digital/{animal}-ladder_startAt_"
 
-def get_mean(phase_touches, antiphase_touches, s_idx, e_idx):
-    all_touch_tuples = flatten(phase_touches[s_idx:e_idx] + antiphase_touches[s_idx:e_idx])
-    total = sum([x[0] + x[1] for x in all_touch_tuples])
-    count = len(all_touch_tuples) * 2
-    if count == 0:
-        return -1
-    return total/count
-
-def get_touch_direction(phase_touches, antiphase_touches):
-    rungLeft_mean = get_mean(phase_touches, antiphase_touches, 0, 4)
-    rungRight_mean = get_mean(phase_touches, antiphase_touches, 6, 10)
-    if rungRight_mean == -1:
-        print("rungRight_mean is -1, something is wrong")
-        return -1
-    if rungLeft_mean == -1:
-        print("rungLeft_mean is -1, something is wrong")
-        return -1
-    if rungLeft_mean < rungRight_mean:
-        print("left to right!!!")
-        return 1
-    else:
-        print("right to left")
-        return 0
-
 def find_cross_gap(touch_interval_0x5A, touch_interval_0x5B):
     # air crosses are only calculated in the middle 6 rungs
     flattened_intervals = flatten(touch_interval_0x5A[3:7] + touch_interval_0x5B[3:7])
@@ -79,6 +55,47 @@ def get_onLadder_interval_during_beamBreak(beam_interval, edge_touch_interval):
                             if is_intersect(beam_interval, ti)]
     onLadder_during_beam = overlap_merging(touches_during_beam)
     return onLadder_during_beam
+
+def get_mean(phase_touches, antiphase_touches, s_idx, e_idx):
+    all_touch_tuples = flatten(phase_touches[s_idx:e_idx] + antiphase_touches[s_idx:e_idx])
+    total = sum([x[0] + x[1] for x in all_touch_tuples])
+    count = len(all_touch_tuples) * 2
+    if count == 0:
+        return -1
+    return total/count
+
+def simple_get_valid_cross(rungTouch_arr, save_obj):
+    m_beam = overlap_merging(find_ranges(rungTouch_arr['beam_middle']), grace_value = 1000)
+    a = rungTouch_arr['touch_0x5A']
+    b = rungTouch_arr['touch_0x5B']
+    touched = ((a > 0) & (a < 2000)) | ((b > 0) & (b < 2000))
+    crosses = range_grouping(rungTouch_arr['sample_idx'][touched], grace = 200) # 0.2s air time allowance
+    valid_crosses = []
+    for c in crosses:
+        start, end = c
+        cd={"middle_beam_broken" : [],
+            "cross_duration" : (end - start)/rung_sampling_Hz,
+            "cross_start" : start,
+            "cross_end" : end - 1}
+        for middle_beam_break in m_beam:
+            if is_intersect(c, middle_beam_break):
+                cd['middle_beam_broken'].append(middle_beam_break)
+        if len(cd['middle_beam_broken']) == 0:
+            continue # not a real cross
+        cd["touch_interval_0x5A"] = jitter_free_TI(rungTouch_arr, start, end + 1, side = "0x5A")
+        cd["touch_interval_0x5B"] = jitter_free_TI(rungTouch_arr, start, end + 1, side = "0x5B")
+        rungLeft_mean = get_mean(cd["touch_interval_0x5A"], cd["touch_interval_0x5B"], 0, 4)
+        rungRight_mean = get_mean(cd["touch_interval_0x5A"], cd["touch_interval_0x5B"], 6, 10)
+        if rungRight_mean == -1:
+            cd['direction'] = "rungRight_mean_is_-1_undecided"
+        if rungLeft_mean == -1:
+            cd['direction'] = "rungLeft_mean_is_-1_undecided"
+        if rungLeft_mean > rungRight_mean:
+            cd['direction'] = "right_to_left"
+        else:
+            cd['direction'] = "left_to_right"
+        valid_crosses.append(cd)
+    return valid_crosses
 
 def get_valid_crosses_range(rungTouch_arr, save_obj):
     all_touches = save_obj['touch_interval_0x5A'] + save_obj['touch_interval_0x5B']
@@ -172,9 +189,9 @@ def get_valid_crosses_range(rungTouch_arr, save_obj):
             cd["cross_start"] = side_beam_pre[0]
         cd["direction"] = f"{err_msg}{direction}"
         cd["cross_duration"] = (cd["cross_end"] - cd["cross_start"])/rung_sampling_Hz
-        if cd["cross_duration"] < 0.2:
-            print(f"The duration is too short: {cd['cross_duration']} problematic, skip.")
-            continue
+        # if cd["cross_duration"] < 0.2:
+        #     print(f"The duration is too short: {cd['cross_duration']} problematic, skip.")
+        #     continue
         cd["touch_interval_0x5A"] = jitter_free_TI(rungTouch_arr, cd["cross_start"], cd["cross_end"] + 1, side = "0x5A")
         cd["touch_interval_0x5B"] = jitter_free_TI(rungTouch_arr, cd["cross_start"], cd["cross_end"] + 1, side = "0x5B")
         valid_crosses.append(cd)
@@ -215,9 +232,6 @@ def fill_video_attribute(cam, videofile_start_end, c_dict, rungTouch_arr):
         c_dict[f"inVideo_frame_start_end_{cam}"] = [(s_frame_idx, s_video_last_frame), (1, e_frame_idx)]
     return c_dict
 
-# animal = "cage2"
-# rungTouch_file= f"/media/bs001r/watchtower_tmp/{animal}/touch_digital/{animal}-ladder_startAt_2024-08-23_11-48-16_digital.csv"
-
 def generate_cross_obj(rungTouch_file, file_base, animal):
     initialized_variables(file_base, animal)
     start_time = rungTouch_file.replace(ladder_csv_prefix, "").replace(ladder_csv_postfix, "")
@@ -236,7 +250,19 @@ def generate_cross_obj(rungTouch_file, file_base, animal):
         "end_date_time": end_datetime,
         "valid_crosses" : [] # a list of cross dictionaries
         }
-    valid_cross_dicts = get_valid_crosses_range(rungTouch_arr, save_obj)
+    for info_tuple in [("touch_0x5A", num_rungs), ("touch_0x5B", num_rungs),
+                        ("beam_state", 3), ("light_state", 1), ("sync_signal", 1)]:
+        device, num_sensors = info_tuple
+        device_activity = get_activate_time(rungTouch_arr, device, num_sensors)
+        save_obj[f"{device}_activate_seconds"] = device_activity
+    # The mouse should only be able to break 1 beam at a time, if this happens, it usually means that the beam is blocked by something else
+    beam_stats = save_obj["beam_state_activate_seconds"]
+    if sum(beam_stats) > (time_past + 30):
+        save_obj["hardware_issue"] = "beam_blocked_by_something_else"
+        print(f"beam blocked by something else, the activation time was: {beam_stats}")
+        valid_cross_dicts = simple_get_valid_cross(rungTouch_arr, save_obj)
+    else:
+        valid_cross_dicts = get_valid_crosses_range(rungTouch_arr, save_obj)
     for camera, side in zip(["camera1", "camera2"], ["videos_0x5B", "videos_0x5A"]):
         timestamps_files_times = find_video_timestamps(f"{root}/{camera}_video_timestamps", start_time)
         if timestamps_files_times:
@@ -252,14 +278,13 @@ def generate_cross_obj(rungTouch_file, file_base, animal):
             else:
                 print(f"video alignment not good, don't cut for {camera}")
     save_obj["valid_crosses"] = valid_cross_dicts
-    for info_tuple in [("touch_0x5A", num_rungs), ("touch_0x5B", num_rungs),
-                        ("beam_state", 3), ("light_state", 1), ("sync_signal", 1)]:
-        device, num_sensors = info_tuple
-        save_obj[f"{device}_activate_seconds"] = get_activate_time(rungTouch_arr, device, num_sensors)
     obj_fname = f"{root}/rungTouch_objs/rungTouch_{animal}_{start_str}_To_{end_str}.pkl"
     with open(obj_fname, 'wb') as f:
         pickle.dump(save_obj, f)
     print(f"{obj_fname} has {len(save_obj['valid_crosses'])} crosses. Successfully written!")
     return obj_fname, save_obj
 
-# obj_fname, save_obj = generate_cross_obj(rungTouch_file, animal)
+# animal = "RCC00020"
+# file_base = "/media/bs001r/watchtower_tmp"
+# rungTouch_file= f"{file_base}/{animal}/touch_digital/{animal}-ladder_startAt_2024-09-10_20-14-11_digital.csv"
+# obj_fname, save_obj = generate_cross_obj(rungTouch_file, file_base, animal)

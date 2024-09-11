@@ -78,7 +78,7 @@ def count_lines(filename):
 def get_cut_dict(cross_dict, camera):
     if f'inVideo_frame_start_end_{camera}' not in cross_dict.keys():
         print("no video / not align for cross_dict")
-        print(cross_dict)
+        # print(cross_dict)
         return False
     inVideo_start_end = cross_dict[f'inVideo_frame_start_end_{camera}']
     timestamp_files = cross_dict[f'video_files_{camera}']

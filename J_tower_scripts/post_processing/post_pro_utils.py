@@ -197,64 +197,99 @@ def get_timestamp_df(ts_file):
     df = np.hstack((df, filename_col))
     return df
 
-def alignment_core(rung_sync, vid_sync):
-    assert len(rung_sync) <= len(vid_sync), f"I assume len(rung_sync) < len(vid_sync), but I got {len(rung_sync)} and {len(vid_sync)}"
-    short_arr = [x[1] for x in rung_sync]
-    long_arr = [x[1] for x in vid_sync]
-    min_diff = float('inf')
-    best_shift = 0
-    for i in range(len(long_arr) - len(short_arr) + 1):
-        trimmed_long = long_arr[i:i+len(short_arr)]
-        diff_arr = [x - y for x, y in zip(trimmed_long, short_arr)]
-        diff = np.sum(np.abs(diff_arr))
-        if diff < min_diff:
-            min_diff = diff
-            best_shift = i
-    vid_sync_aligned = vid_sync[best_shift: best_shift+len(rung_sync)]
-    sync_mat = np.array([rung_sync, vid_sync_aligned]).T
-    return sync_mat, min_diff, best_shift
+# this is written like a DNA local alignment, Dynamic programming
+def align_pulses_DP(rung_sync, video_sync, gap_open=2, gap_extend=2, match_reward = -1):
+    r_sync, v_sync = [x[1] for x in rung_sync], [x[1] for x in video_sync]
+    n = len(r_sync)
+    m = len(v_sync)
+    # Initialize DP matrix
+    dp = np.zeros((n+1, m+1))
+    trace = np.zeros((n+1, m+1), dtype=int)
+    # Leading gaps: No penalty at the start of the alignment
+    for i in range(1, n+1):
+        dp[i][0] = 0  # No penalty for leading gaps in v_sync
+    for j in range(1, m+1):
+        dp[0][j] = 0  # No penalty for leading gaps in r_sync
+    # Fill DP matrix
+    for i in range(1, n+1):
+        for j in range(1, m+1):
+            mismatch = abs(r_sync[i-1] - v_sync[j-1])
+            match_score = dp[i-1][j-1] + mismatch + match_reward
+            gap_in_v_sync = dp[i-1][j] + (gap_extend if i > 1 else gap_open)
+            gap_in_r_sync = dp[i][j-1] + (gap_extend if j > 1 else gap_open)
+            dp[i][j] = min(match_score, gap_in_v_sync, gap_in_r_sync)
+            # Traceback step
+            if dp[i][j] == match_score:
+                trace[i][j] = 1  # Match/Mismatch
+            elif dp[i][j] == gap_in_v_sync:
+                trace[i][j] = 2  # Gap in v_sync
+            else:
+                trace[i][j] = 3  # Gap in r_sync
+    # Traceback to recover the alignment
+    aligned_r_sync = []
+    aligned_v_sync = []
+    last_row_min = np.argmin(dp[n, :])
+    last_col_min = np.argmin(dp[:, m])
+    if dp[n, last_row_min] <= dp[last_col_min, m]:
+        i, j = n, last_row_min
+    else:
+        i, j = last_col_min, m
+    while i > 0 or j > 0:
+        if i > 0 and j > 0 and trace[i][j] == 1:
+            aligned_r_sync.append(r_sync[i-1])
+            aligned_v_sync.append(v_sync[j-1])
+            i -= 1
+            j -= 1
+        elif i > 0 and (j == 0 or trace[i][j] == 2):
+            aligned_r_sync.append(r_sync[i-1])
+            aligned_v_sync.append(-1)  # Gap in v_sync
+            i -= 1
+        else:
+            aligned_r_sync.append(-1)  # Gap in r_sync
+            aligned_v_sync.append(v_sync[j-1])
+            j -= 1
+    # Handle remaining elements: No penalty for trailing gaps
+    while i > 0:
+        aligned_r_sync.append(r_sync[i-1])
+        aligned_v_sync.append(-1)
+        i -= 1
+    while j > 0:
+        aligned_r_sync.append(-1)
+        aligned_v_sync.append(v_sync[j-1])
+        j -= 1
+    aligned_r_sync.reverse()
+    aligned_v_sync.reverse()
+    return aligned_r_sync, aligned_v_sync, dp[n][m], trace
 
-# sync_mat, min_diff, best_shift = alignment_core(rung_sync, vid_sync)
+def remove_leading_gaps(aligned_r_sync, aligned_v_sync):
+    # Find the first index where aligned_r_sync is not -1
+    for idx, rung in enumerate(aligned_r_sync):
+        if rung != -1:
+            break
+    return idx, aligned_r_sync[idx:], aligned_v_sync[idx:]
 
 def align_to_videos(rungTouch_arr, timestamps_files_times, camera): # camera must be "camera1" or "camera2"
-    sync_missing, sm_error_code = 0, -33
-    append_syn_pulse = (sm_error_code, 3) # start at -33 sample (undefined), last 3 seconds
-    for i in range(1, len(timestamps_files_times)):
-        ts_file, time = timestamps_files_times[i]
-        last_ts_file, last_time = timestamps_files_times[i-1]
-        file_gap = time - last_time
-        if time < last_time:
-            print(f"ERROR, timestamps files are not sorted correctly: {timestamps_files_times}")
-        if timedelta(seconds=30) > file_gap > timedelta(seconds=5): # recording broke, start new video
-            print(ts_file, " and ", last_ts_file, " are greater than 5 seconds apart, probably recording broke, start new video")
-            print(f"appending 0, 1, or 2 three-second sync pulses after the {i}th video")
-            sync_missing = i
-            break
+    sync_missing, sm_error_code = -51, -33
     rung_sync = get_sync_start_duration(rungTouch_arr, rung_sampling_Hz, sync_col=2)
-    sync_mat, min_diff, best_shift = None, 10, None # 10s difference in sync pulse is what I tolerate
-    if sync_missing == 0:
-        ts_df = []
-        # /media/bs001r/watchtower_tmp/cage2/camera2_video_timestamps/cage2-camera2_2024-08-26_01-30-43_sync_timestamp.csv
-        for file_time in timestamps_files_times:
-            ts_df += read_csv(file_time[0])[1:]
-        vid_sync = get_sync_start_duration(ts_df, fps, offset = int(ts_df[0][-1]))
-        if len(rung_sync) > len(vid_sync):
-            print(f"I assume len(rung_sync) < len(vid_sync), but I got {len(rung_sync)} and {len(vid_sync)}, failed")
-            return sync_missing, "more_rung_sync_than_vid_sync", rungTouch_arr
-        sync_mat, min_diff, best_shift = alignment_core(rung_sync, vid_sync)
-    else:
-        for num_pulse in range(3):
-            vid_sync = []
-            for i, file_time in enumerate(timestamps_files_times):
-                vid_sync += get_sync_start_duration(read_csv(file_time[0])[1:], fps)
-                if i == sync_missing:
-                    vid_sync += [append_syn_pulse] * num_pulse
-            if len(rung_sync) > len(vid_sync):
-                print(f"I assume len(rung_sync) < len(vid_sync), but I got {len(rung_sync)} and {len(vid_sync)},failed")
-                return sync_missing, "more_rung_sync_then_vid_sync", rungTouch_arr
-            tmp_sync_mat, tmp_min_diff, tmp_best_shift = alignment_core(rung_sync, vid_sync)
-            if min_diff < tmp_min_diff:
-                sync_mat, min_diff, best_shift = tmp_sync_mat, tmp_min_diff, tmp_best_shift
+    ts_df = []
+    for file_time in timestamps_files_times:
+        ts_df += read_csv(file_time[0])[1:]
+    vid_sync = get_sync_start_duration(ts_df, fps, offset = int(ts_df[0][-1]))
+    if len(rung_sync) > len(vid_sync):
+        print(f"I assume len(rung_sync) < len(vid_sync), but I got {len(rung_sync)} and {len(vid_sync)}, failed")
+        return sync_missing, "more_rung_sync_than_vid_sync", rungTouch_arr
+    aligned_r_sync, aligned_v_sync, dp_score, trace = align_pulses_DP(rung_sync, vid_sync)
+    offset, aligned_r_sync, aligned_v_sync = remove_leading_gaps(aligned_r_sync, aligned_v_sync)
+    sync_missing = [i for i, x in enumerate(aligned_v_sync) if x == -1]
+    min_diff = sum([abs(aligned_r_sync[i] - aligned_v_sync[i]) for i in range(len(aligned_r_sync))])
+    aligned_video_sync = vid_sync[offset: offset+len(aligned_r_sync)-len(sync_missing)]
+    if sync_missing:
+        print(f"video sync missing at {sync_missing}, fixing it. Fixed alignment (rung sync followed by video sync):")
+        for idx in sync_missing:
+            aligned_video_sync.insert(idx, (sm_error_code, -3)) # (-33, -3) is a filter sync pulse
+        print(aligned_r_sync)
+        print(aligned_v_sync)
+    sync_mat = np.array([rung_sync, aligned_video_sync]).T
     if min_diff > 12:
         print(f"The error in sync is too great, giving up. Here is {camera} sync:")
         print(vid_sync)
@@ -269,6 +304,3 @@ def align_to_videos(rungTouch_arr, timestamps_files_times, camera): # camera mus
                 cam_frame_range = np.linspace(sc_sync[i][1], sc_sync[i+1][1], len(sample_range))
                 rungTouch_arr[f'frame_{camera}'][sample_range] = cam_frame_range
     return sync_missing, "good", rungTouch_arr
-
-root = "/media/bs001r/watchtower_tmp/cage3"
-rungTouch_file = f'{root}/touch_digital/cage3-ladder_startAt_2024-08-21_20-18-53_digital.csv'

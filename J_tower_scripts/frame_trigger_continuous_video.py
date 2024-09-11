@@ -9,7 +9,10 @@ from auto_utils import get_hostname, get_str_now, write_log
 
 sync_pin = 21
 file_duration = 300 # 5 mins
-frame_ts_queue = []
+frame_rate = 60  # fps
+# frame_ts_queue = []
+last_frame_ts = None  # Last frame timestamp for checking dropped frames
+dropped_frame_threshold = 1.5 * (1 / frame_rate)  # Allow some margin (1.5x the expected time)
 frame_count = -1
 try:
     if len(sys.argv) < 3:
@@ -29,9 +32,19 @@ except ValueError as e:
     print(f"Error: {e}")
     sys.exit(1)
 
+# def get_time_stamp(request):
+#     global frame_ts_queue
+#     frame_ts_queue.append(time.time())
+
 def get_time_stamp(request):
-    global frame_ts_queue
-    frame_ts_queue.append(time.time())
+    global last_frame_ts, dropped_frame_threshold
+    current_frame_ts = time.time()
+    if last_frame_ts is not None:
+        time_diff = current_frame_ts - last_frame_ts
+        if time_diff > dropped_frame_threshold:
+            print(f"Dropped frame detected! Time since last frame: {time_diff:.4f} seconds")
+            write_log(log_file, f"Dropped frame at frame {frame_count + 1}, time difference: {time_diff:.4f}\n")
+    last_frame_ts = current_frame_ts
 
 def graceful_exit(picam2, output_class):
     if picam2:
@@ -64,10 +77,10 @@ class SplitFileOutput(Output):
             self.vidfile.close()
             self.tsfile.close()
             self._start_new_recording()
-        this_frame_ts = frame_ts_queue.pop()
+        global last_frame_ts
         global frame_count
         frame_count += 1
-        self.csv_writer.writerow([this_frame_ts, GPIO.input(sync_pin), frame_count])
+        self.csv_writer.writerow([last_frame_ts, GPIO.input(sync_pin), frame_count])
         self.vidfile.write(frame)
 
 try:
@@ -84,10 +97,10 @@ config = picam2.create_video_configuration()
 config["controls"]["ColourGains"] = (1.0, 1.5)
 config['buffer_count'] = 30
 
-frame_rate = 60 # fps
-frame_duration_limit = 1000000 // frame_rate
-config["controls"]["FrameDurationLimits"] = (frame_duration_limit, frame_duration_limit)
-config["controls"]["ColourGains"] = (1.0, 1.5)
+# frame_rate = 60 # fps
+# frame_duration_limit = 1000000 // frame_rate
+# config["controls"]["FrameDurationLimits"] = (frame_duration_limit, frame_duration_limit)
+# config["controls"]["ColourGains"] = (1.0, 1.5)
 
 picam2.configure(config)
 picam2.pre_callback = get_time_stamp

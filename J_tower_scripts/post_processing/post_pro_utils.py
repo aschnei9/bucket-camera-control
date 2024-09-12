@@ -53,7 +53,8 @@ def read_csv(f_name):
     out = [row for row in csv.reader(open(f_name, newline=''))]
     return out
 
-def find_video_timestamps(directory, target_time_str, video_length = 300, digital_length = 1800, buffer = 10):
+def find_video_timestamps(directory, target_time_str, video_length = 300,
+                          digital_length = 1800, buffer = 10):
     time_forward, time_backward = video_length + buffer, digital_length + buffer
     target_time = datetime.strptime(target_time_str, '%Y-%m-%d_%H-%M-%S')
     start_time = target_time - timedelta(seconds=time_forward)
@@ -73,43 +74,19 @@ def find_video_timestamps(directory, target_time_str, video_length = 300, digita
     matching_files.sort(key=lambda x: x[1])
     return matching_files
 
-def match_frames(touch_data, sync_mat):
-    for i in range(len(sync_mat) - 1):
-        sample_range = np.arange(sync_mat[i][0], sync_mat[i+1][0] + 1)
-        frame_range_cam1 = np.linspace(sync_mat[i][1], sync_mat[i+1][1], len(sample_range))
-        frame_range_cam2 = np.linspace(sync_mat[i][2], sync_mat[i+1][2], len(sample_range))
-        touch_data['frame_camera1'][sample_range] = frame_range_cam1
-        touch_data['frame_camera2'][sample_range] = frame_range_cam2
-    return touch_data
-
-def get_state_machine(rungTouch_arr, num_samples):
-    minimum_blick_interval = 5000 # 5s, prevents fast switching between idle and short state after mice breaks the beam and before it touches any rungs
-    touched = ((rungTouch_arr['touch_0x5A'] > 0) & (rungTouch_arr['touch_0x5A'] < 2000)) | ((rungTouch_arr['touch_0x5B'] > 0) & (rungTouch_arr['touch_0x5B'] < 2000))
-    state_arr = []
-    cur_state = 0 # default to idle
-    last_state_change_idx = 0
-    # I used binary to represent beam state
-    b_arr = rungTouch_arr['beam_state']
-    for i in range(num_samples):
-        beam_binary = f'{b_arr[i]:03b}'
-        if cur_state == 0: # 0 -> idle
-            if beam_binary[0] == '1' or beam_binary[2] == '1': # left or right beam broken
-                cur_state = 1 # switch to short
-                last_state_change_idx = i
-        elif cur_state == 1: # 1 -> short
-            if ((last_state_change_idx - i) > minimum_blick_interval) and touched[i] == 0:
-                cur_state = 0 # switch back to idle
-                last_state_change_idx = i
-            if beam_binary[1] == '1':
-                cur_state = 2 # switch to long
-                last_state_change_idx = i
-        elif cur_state == 2:
-            if ((last_state_change_idx - i) > minimum_blick_interval) and touched[i] == 0:
-                cur_state = 0 # switch back to idle
-                last_state_change_idx = i
-        state_arr.append(cur_state)
-    state_arr = np.array(state_arr).astype("int")
-    return state_arr
+def find_next_rungTouch_csv(directory, end_datetime, buffer=3):
+    start_time = end_datetime - timedelta(seconds=buffer)
+    end_time = end_datetime + timedelta(seconds=buffer)
+    for filename in glob.glob(f"{directory}/*{ladder_csv_postfix}"):
+        try:
+            str_list = filename.replace(directory, "").split('_')
+            file_time = datetime.strptime(str_list[1] + '_' + str_list[2], '%Y-%m-%d_%H-%M-%S')
+            if start_time <= file_time <= end_time:
+                return filename
+        except (IndexError, ValueError):
+            # Skip files that don't match the expected format
+            continue
+    raise FileNotFoundError(f"No ladder csv file found between {start_time} to {end_time}")
 
 def create_align_matrix(rungTouch_file):
     structured_array_dtypes = [
@@ -132,7 +109,6 @@ def create_align_matrix(rungTouch_file):
     ra['touch_0x5A'] = tmp[3].astype("int")
     ra['touch_0x5B'] = tmp[4].astype("int")
     ra['light_state'] = tmp[5].astype("int")
-    ra['state_machine'] = get_state_machine(ra, num_samples) # 0 for idle, 1 for short, and 2 for long
     return ra
 
 def get_activate_time(rungTouch_arr, col = "touch_0x5A", num_sensors = 10):

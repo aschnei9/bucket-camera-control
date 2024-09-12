@@ -228,7 +228,8 @@ def fill_video_attribute(cam, videofile_start_end, c_dict, rungTouch_arr):
         c_dict[f"inVideo_frame_start_end_{cam}"] = [(s_frame_idx, e_frame_idx)]
     else:
         c_dict[f"video_files_{cam}"] = [s_filename, e_filename]
-        s_video_last_frame = videofile_start_end[s_filename][1]
+        global_start, global_end = videofile_start_end[s_filename]
+        s_video_last_frame = global_end - global_start + 1
         c_dict[f"inVideo_frame_start_end_{cam}"] = [(s_frame_idx, s_video_last_frame), (1, e_frame_idx)]
     return c_dict
 
@@ -239,6 +240,8 @@ def generate_cross_obj(rungTouch_file, file_base, animal):
     rungTouch_arr = create_align_matrix(rungTouch_file)
     time_past = round( len(rungTouch_arr['sample_idx']) / rung_sampling_Hz )
     end_datetime = start_datetime + timedelta(seconds=time_past)
+    # Future feature: to resolve the start, end of the csv files before the first / after the last sync pulse
+    # next_peek_rungTouch_file = find_next_rungTouch_csv(rungTouch_file, end_datetime)
     start_str = start_datetime.strftime('%Y-%m-%d_%H-%M-%S')
     end_str = end_datetime.strftime('%Y-%m-%d_%H-%M-%S')
     save_obj = {
@@ -266,8 +269,8 @@ def generate_cross_obj(rungTouch_file, file_base, animal):
     for camera, side in zip(["camera1", "camera2"], ["videos_0x5B", "videos_0x5A"]):
         timestamps_files_times = find_video_timestamps(f"{root}/{camera}_video_timestamps", start_time)
         if timestamps_files_times:
-            f_idx, align_status, rungTouch_arr = align_to_videos(rungTouch_arr, timestamps_files_times, camera)
-            save_obj[f"{side}_file_index_of_missing_sync"] = f_idx
+            sync_missing, align_status, rungTouch_arr = align_to_videos(rungTouch_arr, timestamps_files_times, camera)
+            save_obj[f"{side}_sync_missing_idx"] = sync_missing
             save_obj[f"{side}_status"] = align_status
             save_obj[side] = [x[0] for x in timestamps_files_times] # save only the filename
             if align_status == "good":
@@ -283,6 +286,10 @@ def generate_cross_obj(rungTouch_file, file_base, animal):
         pickle.dump(save_obj, f)
     print(f"{obj_fname} has {len(save_obj['valid_crosses'])} crosses. Successfully written!")
     return obj_fname, save_obj
+
+animal = "RCC00020"
+file_base = "/media/bs001r/watchtower_tmp"
+rungTouch_file= f"{file_base}/{animal}/touch_digital/{animal}-ladder_startAt_2024-09-11_20-27-04_digital.csv"
 
 # animal = "RCC00020"
 # file_base = "/media/bs001r/watchtower_tmp"

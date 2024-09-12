@@ -77,7 +77,7 @@ def count_lines(filename):
 
 def get_cut_dict(cross_dict, camera):
     if f'inVideo_frame_start_end_{camera}' not in cross_dict.keys():
-        print("no video / not align for cross_dict")
+        print(f"no video aligned for cross at sample {cross_dict['cross_start']} - {cross_dict['cross_end']}")
         # print(cross_dict)
         return False
     inVideo_start_end = cross_dict[f'inVideo_frame_start_end_{camera}']
@@ -103,7 +103,7 @@ def get_cut_dict(cross_dict, camera):
     elif len(vid_files) == 2:
         first_vid_end = inVideo_start_end[0][1]
         cut_dict["cut_start_end"] = [(cut_s, first_vid_end), (1, cut_e)]
-        cut_dict['expected_frames'] = cut_e - first_vid_end + cut_s
+        cut_dict['expected_frames'] = first_vid_end - cut_s + cut_e - 1
     else:
         print("unknown error, check cross:")
         print(cross_dict)
@@ -124,18 +124,20 @@ def extract_cross_clips(cross_dicts, camera, cage, rungTouch_obj_start):
         return [[], {}] # error status 0 -> no error
     else:
         clips = cut_cross_clips(cut_dicts, camera, cage, rungTouch_obj_start)
-        return clips, cut_dicts
+    return clips, cut_dicts
 
-def cut_video_from_rungTouch_obj(rungTouch_obj_file, cage):
+def cut_video_from_rungTouch_obj(rungTouch_obj_file, animal):
     with open(rungTouch_obj_file, 'rb') as f:
         rungTouch_obj = pickle.load(f)
     rungTouch_obj_start = rungTouch_obj['start_date_time'].strftime('%Y-%m-%d_%H-%M-%S')
     cross_dicts = rungTouch_obj["valid_crosses"]
     camera1_clips, cut_dicts_camera1 = extract_cross_clips(
-        cross_dicts, "camera1", cage, rungTouch_obj_start)
+        cross_dicts, "camera1", animal, rungTouch_obj_start)
     camera2_clips, cut_dicts_camera2 = extract_cross_clips(
-        cross_dicts, "camera2", cage, rungTouch_obj_start)
+        cross_dicts, "camera2", animal, rungTouch_obj_start)
     print(len(camera1_clips), len(camera2_clips))
-    return 0
+    return camera1_clips, camera2_clips
 
-# cut_video_from_rungTouch_obj('/media/bs001r/watchtower_tmp/cage2/cross_clips/rungTouch_cage2_2024-08-26_01-34-21_To_2024-08-26_02-04-21.pkl', "cage2")
+# animal = "RCC00020"
+# rungTouch_obj_file = f'/media/bs001r/watchtower_tmp/{animal}/rungTouch_objs/rungTouch_{animal}_2024-09-11_20-27-04_To_2024-09-11_20-57-04.pkl'
+# cut_video_from_rungTouch_obj(rungTouch_obj_file, animal)

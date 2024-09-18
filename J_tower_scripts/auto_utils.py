@@ -39,7 +39,6 @@ def upload_file_helper(file, log_file, destination, remove=True):
 
 def upload_file(file, log_file, destination, remove=True):
     ''' Records a video and starts an upload in a separate thread while continuing recording. '''
-    time.sleep(15)
     upload_thread = threading.Thread(target=upload_file_helper, args=(file, log_file, destination, remove))
     upload_thread.start()
     upload_thread.join() # Ensure the main thread waits for the upload to complete

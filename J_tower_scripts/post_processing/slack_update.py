@@ -3,12 +3,11 @@ import requests
 import os
 import time
 from post_pro_utils import *
-from gen_cross_objs import generate_cross_obj
-from extract_cross_clips import cut_video_from_rungTouch_obj
-from post_pro_utils import * # easy for debugging
+from gen_cross_objs import *
+from extract_cross_clips import *
 import pickle
 
-base = "/media/bs001r/watchtower_tmp"
+base = "/media/bs006r"
 device_dict = {
     'cage1-ladder' : '128.252.128.145',
     'cage1-camera1' : '128.252.76.131',
@@ -93,7 +92,7 @@ while True:
 
 
 import pickle
-rungTouch_obj_file = '/media/bs001r/watchtower_tmp/RCC00020/rungTouch_objs/rungTouch_RCC00020_2024-09-11_20-27-04_To_2024-09-11_20-57-04.pkl'
+rungTouch_obj_file = '/media/bs006r/RCC00022/rungTouch_objs/rungTouch_RCC00022_2024-09-18_02-37-46_To_2024-09-18_03-07-46.pkl'
 with open(rungTouch_obj_file, 'rb') as f:
     rungTouch_obj = pickle.load(f)
 

@@ -7,15 +7,9 @@ from post_pro_utils import *
 
 buf = video_cut_buffer * fps
 vid_frameNum_dict = {}
-def get_cross_frames(cut_dict, camera):
-    frame_start = cut_dict[f"{camera}_frame_start"]
-    frame_end = cut_dict[f"{camera}_frame_end"]
-    cut_start = max(frame_start - buf, 1)
-    cut_end = frame_end + buf # it's ok to go over the video limit, will deal with that later
-    return (cut_start, cut_end)
 
-def cut_cross_clips(cut_dicts, camera, cage, rungTouch_obj_start):
-    root = f"/media/bs001r/watchtower_tmp/{cage}"
+def cut_cross_clips(cut_dicts, camera, animal, rungTouch_obj_start):
+    root = f"/media/bs006r/{animal}"
     out_path = f'{root}/cross_clips/{rungTouch_obj_start}/{camera}'
     print(f"Outputting into {out_path}")
     os.makedirs(out_path, exist_ok=True)
@@ -53,7 +47,8 @@ def cut_cross_clips(cut_dicts, camera, cage, rungTouch_obj_start):
                 if frame_num >= frame_start and frame_num <= frame_end:
                     cut_dict['cross_frames'].append(frame)
                 if len(cut_dict['cross_frames']) == cut_dict['expected_frames']: # write frames to free up memory
-                    fname = f'{out_path}/{cage}_{camera}_startAt{rungTouch_obj_start}_sample{cross[0]}-{cross[1]}.mp4'
+                    short_fname = f'{animal}_{camera}_startAt{rungTouch_obj_start}_sample{cross[0]}-{cross[1]}.mp4'
+                    fname = f'{out_path}/{short_fname}'
                     frame0 = cut_dict['cross_frames'][0]
                     out_v = cv2.VideoWriter(fname, cv2.VideoWriter_fourcc(*'mp4v'), fps,
                                             (frame0.shape[1], frame0.shape[0]))
@@ -62,7 +57,6 @@ def cut_cross_clips(cut_dicts, camera, cage, rungTouch_obj_start):
                     out_v.release()
                     videos_written.append(fname)
                     if len(videos_written) % 3 == 1:
-                        short_fname = fname.split("/")[-1]
                         print(f"written {len(videos_written)}th video: {short_fname} at frame {frame_num}")
                     to_delete = cross
                     cut_dict['cross_frames'] = []
@@ -94,10 +88,9 @@ def get_cut_dict(cross_dict, camera):
                 'inVideo_start_end' : inVideo_start_end,
                 'cross_frames' : []
                 }
-    cut_s = max(inVideo_start_end[0][0] -buf, 1)
-    cut_e = inVideo_start_end[-1][1] + buf
+    cut_s = inVideo_start_end[0][0]
+    cut_e = inVideo_start_end[-1][1]
     if len(vid_files) == 1:
-        cut_e = min(cut_e, count_lines(timestamp_files[0]) - 1)
         cut_dict["cut_start_end"] = [(cut_s, cut_e)]
         cut_dict['expected_frames'] = cut_e - cut_s
     elif len(vid_files) == 2:
@@ -110,7 +103,7 @@ def get_cut_dict(cross_dict, camera):
         return False
     return cut_dict
 
-def extract_cross_clips(cross_dicts, camera, cage, rungTouch_obj_start):
+def extract_cross_clips(cross_dicts, camera, animal, rungTouch_obj_start):
     cut_dicts = {}
     for cross_dict in cross_dicts:
         if cross_dict["cross_duration"] > 60:
@@ -123,7 +116,7 @@ def extract_cross_clips(cross_dicts, camera, cage, rungTouch_obj_start):
         print("no cross to cut, stop here")
         return [[], {}] # error status 0 -> no error
     else:
-        clips = cut_cross_clips(cut_dicts, camera, cage, rungTouch_obj_start)
+        clips = cut_cross_clips(cut_dicts, camera, animal, rungTouch_obj_start)
     return clips, cut_dicts
 
 def cut_video_from_rungTouch_obj(rungTouch_obj_file, animal):

@@ -34,55 +34,31 @@ ssh cage1-camera2@cage1-camera2 "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authori
 ssh cage2-camera2@cage2-camera2 "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
 ssh cage3-camera2@cage3-camera2 "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
 
-scp -r J_tower_scripts cage1-ladder@cage1-ladder:~/Desktop
-scp -r J_tower_scripts cage2-ladder@cage2-ladder:~/Desktop
-
-scp -r J_tower_scripts cage1-camera1@cage1-camera1:~/Desktop
-scp -r J_tower_scripts cage2-camera1@cage2-camera1:~/Desktop
-
-scp -r J_tower_scripts cage1-camera2@cage1-camera2:~/Desktop
-scp -r J_tower_scripts cage2-camera2@cage2-camera2:~/Desktop
-
-scp -r J_tower_scripts cage3-ladder@cage3-ladder:~/Desktop
-scp -r J_tower_scripts cage3-camera1@cage3-camera1:~/Desktop
-scp -r J_tower_scripts cage3-camera2@cage3-camera2:~/Desktop
+cat /sys/block/mmcblk0/device/name
 
 ## creating folders in the bs001r/watchtower_tmp
-for cage_name in cage1 cage2 cage3; do
-mkdir ${cage_name}
+for animal in RCC00023 RCC00024 RCC00025; do
+mkdir ${animal}
 for f in cross_clips touch_digital videos video_timestamps; do
-mkdir ${cage_name}/$f
+mkdir ${animal}/$f
 done
 done
-
-## to count frames in a video
-
-for f in camera1_videos/*; do
-ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of default=nokey=1:noprint_wrappers=1 $f
-done
-
 
 ## to stream video remotely
 libcamera-vid --framerate 60 --awbgains 1,1.5 -o focus.h264 -t 1000; scp focus.h264 jimmy.zhong@marvin.wustl.edu:/media/bs001r/watchtower_tmp/RCC00015
 
-scp test.h264 jimmy.zhong@marvin.wustl.edu:/media/bs001r/watchtower_tmp/RCC00015
+## to count frames in a video
+for f in camera1_videos/*; do
+ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of default=nokey=1:noprint_wrappers=1 $f
+done
 
-python3 ~/Desktop/J_tower_scripts/auto_recording_with_pulse.py
-python3 ~/Desktop/J_tower_scripts/auto_csvWriter_with_pulse.py
-
+cage1:
 ssh cage1-ladder@128.252.128.145
 ssh cage1-camera1@128.252.76.131
 ssh cage1-camera2@128.252.76.136
 
-ps aux | grep -i camera
-avahi        571  0.4  0.0  11056  6896 ?        Ss   Aug20  62:51 avahi-daemon: running [cage3-camera1.local]
-root      443390  0.2  0.1  19468  9600 ?        Ss   01:41   0:00 sshd: cage3-camera1 [priv]
-cage3-c+  443396  0.0  0.0  19728  6556 ?        S    01:41   0:00 sshd: cage3-camera1@pts/0
-cage3-c+  443433  0.0  0.0   6088  2048 pts/0    S+   01:42   0:00 grep --color=auto -i camera
-
 cage2:
 ssh cage2-ladder@128.252.128.98
-# crashed for reason that I do not know (the whole screen section disappeared)
 ssh cage2-camera1@128.252.76.106
 ssh cage2-camera2@128.252.76.204
 
@@ -90,6 +66,7 @@ cage3
 ssh cage3-ladder@128.252.76.28
 ssh cage3-camera1@128.252.128.63
 ssh cage3-camera2@128.252.76.16
+
 
 $pubkeypath = "$env:USERPROFILE\.ssh\id_rsa.pub"
 $pubkey = Get-Content $pubkeypath
@@ -108,14 +85,43 @@ scp -r J_tower_scripts cage3-ladder@128.252.76.28:~/Desktop
 scp -r J_tower_scripts cage3-camera1@128.252.128.63:~/Desktop
 scp -r J_tower_scripts cage3-camera2@128.252.76.16:~/Desktop
 
-cage_name=cage2
+cage_name=RCC00020
 mkdir ${cage_name}
-for f in cross_clips touch_digital camera1_videos camera2_videos camera1_video_timestamps camera2_video_timestamps; do
+for f in cross_clips touch_digital rungTouch_objs camera1_videos camera2_videos camera1_video_timestamps camera2_video_timestamps; do
 mkdir ${cage_name}/$f
 done
 
 
-cage2-camera2 # fixed at 6:50 saturday
-cage1-camera2 
+cage1-camera1@cage1-camera1:~/drop_frame_testing_timestamps_no_frame_trigger $ sudo dd if=/dev/zero of=testfile bs=1M count=300 conv=fdatasync
+300+0 records in
+300+0 records out
+314572800 bytes (315 MB, 300 MiB) copied, 17.2699 s, 18.2 MB/s
 
-cage1-camera1 retsrated
+cage1-camera2@cage1-camera2:~/drop_frame_testing_timestamps_no_frame_trigger $ sudo dd if=/dev/zero of=testfile bs=1M count=300 conv=fdatasync
+300+0 records in
+300+0 records out
+314572800 bytes (315 MB, 300 MiB) copied, 13.8179 s, 22.8 MB/s
+
+sudo dd if=/dev/zero of=testfile bs=1M count=1000 conv=fdatasync
+
+cage2-camera1@cage2-camera1:~ $ sudo dd if=/dev/zero of=testfile bs=1M count=300 conv=fdatasync
+300+0 records in
+300+0 records out
+314572800 bytes (315 MB, 300 MiB) copied, 14.2497 s, 22.1 MB/s
+
+
+cage2-camera2@cage2-camera2:~ $ sudo dd if=/dev/zero of=testfile bs=1M count=300 conv=fdatasync
+300+0 records in
+300+0 records out
+314572800 bytes (315 MB, 300 MiB) copied, 14.3842 s, 21.9 MB/s
+
+
+cage3-camera1@cage3-camera1:~ $ sudo dd if=/dev/zero of=testfile bs=1M count=300 conv=fdatasync
+300+0 records in
+300+0 records out
+314572800 bytes (315 MB, 300 MiB) copied, 22.3185 s, 14.1 MB/s
+
+cage3-camera2@cage3-camera2:~ $ sudo dd if=/dev/zero of=testfile bs=1M count=300 conv=fdatasync
+300+0 records in
+300+0 records out
+314572800 bytes (315 MB, 300 MiB) copied, 23.7382 s, 13.3 MB/s

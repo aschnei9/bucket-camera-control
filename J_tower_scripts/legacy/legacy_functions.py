@@ -35,3 +35,54 @@ def get_state_machine(rungTouch_arr, num_samples):
         state_arr.append(cur_state)
     state_arr = np.array(state_arr).astype("int")
     return state_arr
+
+def get_timestamp_df(ts_file):
+    df = np.array(read_csv(ts_file)[1:])
+    filename_col = np.full((df.shape[0], 1), ts_file)
+    df = np.hstack((df, filename_col))
+    return df
+
+def get_sync_start_duration(df, sample_freq, sync_col=1, timestamp_col = 0, offset = 0):
+    sync_signal = [int(row[sync_col]) for row in df]
+    sync_frames = find_ranges(sync_signal, offset = offset)
+    sync_info = []
+    for sync_range in sync_frames:
+        start, end = sync_range
+        try:
+            start_time = float(df[start][timestamp_col]) # something like this: 1726245905.370929
+            end_time = float(df[end][timestamp_col])
+        except ValueError:
+            raise ValueError("Function get_sync_start_duration() received a non-numeric value for timestamps")
+        signal_length = round( (end_time - start_time) * 2 )/2 # sync signal length (in seconds)
+        sync_info.append([start, signal_length, start_time])
+    return sync_info
+
+def get_time_stamp(request):
+    global last_frame_ts, dropped_frame_threshold
+    current_frame_ts = time.time()
+    if last_frame_ts is not None:
+        time_diff = current_frame_ts - last_frame_ts
+        if time_diff > dropped_frame_threshold:
+            print(f"Dropped frame detected! Time since last frame: {time_diff:.4f} seconds")
+            write_log(log_file, f"Dropped frame at frame {frame_count + 1}, time difference: {time_diff:.4f}\n")
+    last_frame_ts = current_frame_ts
+
+def get_cross_frames(cut_dict, camera):
+    frame_start = cut_dict[f"{camera}_frame_start"]
+    frame_end = cut_dict[f"{camera}_frame_end"]
+    cut_start = max(frame_start - buf, 1)
+    cut_end = frame_end + buf # it's ok to go over the video limit, will deal with that later
+    return (cut_start, cut_end)
+
+
+        # if onLadder_during_pre_beam:
+        #     cd["cross_start"] = onLadder_during_pre_beam[-1][0] if enter_right != exit_right else onLadder_during_pre_beam[0][0] # things are different in a u-turn situation
+        # else:
+        #     cd["cross_start"] = side_beam_pre[0]
+        # if onLadder_during_post_beam:
+        #     cd["cross_end"] = onLadder_during_post_beam[0][1] if enter_right != exit_right else onLadder_during_post_beam[-1][1]
+        # else:
+        #     cd["cross_end"] = side_beam_post[0]
+        # if len(onLadder_during_pre_beam) == 0:
+        #     cd["direction"] = f"error1_NoPreEdgeTouch_{direction}"
+        #     cd["cross_start"] = side_beam_pre[0]

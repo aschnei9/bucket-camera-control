@@ -95,7 +95,8 @@ def create_align_matrix(rungTouch_file):
         ('beam_left', np.uint8), ('beam_middle', np.uint8),
         ('beam_right', np.uint8), ('state_machine', np.uint8),
         ('touch_0x5A', np.uint16), ('touch_0x5B', np.uint16), ('light_state', np.uint8),
-        ('frame_camera1', np.uint32), ('frame_camera2', np.uint32)
+        ('frame_camera1', np.uint32), ('frame_camera2', np.uint32),
+        ('frame_timestamp_camera1', np.float64), ('frame_timestamp_camera2', np.float64)
     ]
     tmp = np.array(read_csv(rungTouch_file)[1:]).T
     num_samples = tmp.shape[1]
@@ -161,20 +162,15 @@ def jitter_free_TI(rungTouch_arr, start, end, side = "0x5A", grace = 50): # TI: 
     merged_touch = [overlap_merging(x, grace_value=grace) for x in ten_rung_touch]
     return(merged_touch)
 
+# df = read_csv("/media/bs001r/watchtower_tmp/RCC00020/camera1_video_timestamps/RCC00020-camera1_2024-09-13_11-44-58_sync_timestamp.csv")[1:]
 def get_sync_start_duration(df, sample_freq, sync_col=1, offset = 0):
     sync_signal = [int(x[sync_col]) for x in df]
     sync_frames = find_ranges(sync_signal, offset = offset)
     sync_info = [(x[0], round((x[1] - x[0])/sample_freq*2)/2 ) for x in sync_frames] # (sampling start point, sync signal length [seconds])
     return sync_info
 
-def get_timestamp_df(ts_file):
-    df = np.array(read_csv(ts_file)[1:])
-    filename_col = np.full((df.shape[0], 1), ts_file)
-    df = np.hstack((df, filename_col))
-    return df
-
 # this is written like a DNA local alignment, Dynamic programming
-def align_pulses_DP(rung_sync, video_sync, gap_open=2, gap_extend=2, match_reward = -1):
+def align_pulses_DP(rung_sync, video_sync, gap_open=10, gap_extend=10, match_reward = -1):
     r_sync, v_sync = [x[1] for x in rung_sync], [x[1] for x in video_sync]
     n = len(r_sync)
     m = len(v_sync)
@@ -244,16 +240,23 @@ def remove_leading_gaps(aligned_r_sync, aligned_v_sync):
             break
     return idx, aligned_r_sync[idx:], aligned_v_sync[idx:]
 
-def align_to_videos(rungTouch_arr, timestamps_files_times, camera): # camera must be "camera1" or "camera2"
+# camera must be "camera1" or "camera2"
+# ra: rungTouch_arr
+def align_to_videos(ra, timestamps_files_times, camera):
     sync_missing, sm_error_code = -51, -33
-    rung_sync = get_sync_start_duration(rungTouch_arr, rung_sampling_Hz, sync_col=2)
+    rung_sync = get_sync_start_duration(ra, rung_sampling_Hz, sync_col=2)
     ts_df = []
     for file_time in timestamps_files_times:
         ts_df += read_csv(file_time[0])[1:]
-    vid_sync = get_sync_start_duration(ts_df, fps, offset = int(ts_df[0][-1]))
+    try:
+        frame_idx_start = int(ts_df[0][2])
+    except ValueError:
+        raise ValueError(f"Local frame index start should be a int, but I got {ts_df[0][2]}")
+    vid_sync = get_sync_start_duration(ts_df, fps, offset = frame_idx_start)
     if len(rung_sync) > len(vid_sync):
-        print(f"I assume len(rung_sync) < len(vid_sync), but I got {len(rung_sync)} and {len(vid_sync)}, failed")
-        return sync_missing, "more_rung_sync_than_vid_sync", rungTouch_arr
+        print(f'''I assume len(rung_sync) < len(vid_sync), but
+            got {len(rung_sync)} and {len(vid_sync)}, failed''')
+        return sync_missing, "more_rung_sync_than_vid_sync", ra
     aligned_r_sync, aligned_v_sync, dp_score, trace = align_pulses_DP(rung_sync, vid_sync)
     offset, aligned_r_sync, aligned_v_sync = remove_leading_gaps(aligned_r_sync, aligned_v_sync)
     sync_missing = [i for i, x in enumerate(aligned_v_sync) if x == -1]
@@ -265,18 +268,60 @@ def align_to_videos(rungTouch_arr, timestamps_files_times, camera): # camera mus
             aligned_video_sync.insert(idx, (sm_error_code, -3)) # (-33, -3) is a filter sync pulse
         print(aligned_r_sync)
         print(aligned_v_sync)
-    sync_mat = np.array([rung_sync, aligned_video_sync]).T
-    if min_diff > 12:
+    if min_diff > 12 or (len(aligned_r_sync) != len(aligned_v_sync)):
         print(f"The error in sync is too great, giving up. Here is {camera} sync:")
         print(vid_sync)
+        print("aligned vid sync")
+        print(aligned_v_sync)
         print("here is rung sync")
         print(rung_sync)
-        return sync_missing, "sync_error_too_great", rungTouch_arr
-    else:
-        sc_sync, pulse_length_sync = sync_mat # sc_sync for "sample count sync"
-        for i in range(len(sc_sync) - 1):
-            if sc_sync[i][1] != sm_error_code and sc_sync[i+1][1] != sm_error_code:
-                sample_range = np.arange(sc_sync[i][0], sc_sync[i+1][0] + 1).astype("int")
-                cam_frame_range = np.linspace(sc_sync[i][1], sc_sync[i+1][1], len(sample_range))
-                rungTouch_arr[f'frame_{camera}'][sample_range] = cam_frame_range
-    return sync_missing, "good", rungTouch_arr
+        print("aligned rung sync")
+        print(aligned_r_sync)
+        return sync_missing, "sync_error_too_great", ra
+    # normal, proceed to aligning
+    sync_mat = np.array([rung_sync, aligned_video_sync], dtype=object).T
+    sample_count_sync, pulse_length_sync = sync_mat
+    for i in range(len(sample_count_sync) - 1):
+        if sample_count_sync[i][1] != sm_error_code and sample_count_sync[i+1][1] != sm_error_code:
+            sync_sample_start, sync_frame_start = sample_count_sync[i]
+            sync_sample_end, sync_frame_end = sample_count_sync[i+1]
+            sync_frame_start = sync_frame_start - frame_idx_start
+            sync_frame_end = sync_frame_end - frame_idx_start
+            f_dicts = [] # for temperory purpose
+            frame_ts_start = float(ts_df[sync_frame_start][0])
+            frame_sync_pulse_delay = float(ts_df[sync_frame_start][3])
+            if frame_sync_pulse_delay == -1:
+                last_sync_signal = frame_ts_start
+            else:
+                last_sync_signal = frame_ts_start - frame_sync_pulse_delay
+            for f_idx in range(sync_frame_start, sync_frame_end):
+                frame_timestamp = float(ts_df[f_idx][0])
+                f_dicts.append({
+                    "global_frame_idx" : f_idx + frame_idx_start,
+                    "f_ts" : frame_timestamp,
+                    "f_elapsed_time" : frame_timestamp - last_sync_signal
+                })
+            cur_f = 0
+            for s_idx in range(sync_sample_start, sync_sample_end):
+                # reach last frame in this sync pulse cycle
+                if cur_f == len(f_dicts) - 1:
+                    ra[s_idx:sync_sample_end][f'frame_{camera}'] = f_dicts[-1]["global_frame_idx"]
+                    ra[s_idx:sync_sample_end][f'frame_timestamp_{camera}'] = f_dicts[-1]["f_ts"]
+                    break
+                # not in the last frame
+                sample_elapsed_time = ra[s_idx]['timestamp'] - ra[sync_sample_start]['timestamp']
+                dist_to_cur_frame = abs(f_dicts[cur_f]["f_elapsed_time"] - sample_elapsed_time)
+                dist_to_nxt_frame = abs(f_dicts[cur_f+1]["f_elapsed_time"] - sample_elapsed_time)
+                if dist_to_cur_frame > dist_to_nxt_frame:
+                    cur_f += 1
+                ra[s_idx][f'frame_{camera}'] = f_dicts[cur_f]["global_frame_idx"]
+                ra[s_idx][f'frame_timestamp_{camera}'] = f_dicts[cur_f]["f_ts"]
+    return sync_missing, "good", ra
+
+
+# for i in range(len(sc_sync) - 1):
+#             if sc_sync[i][1] != sm_error_code and sc_sync[i+1][1] != sm_error_code:
+                # getting sample range for rung samples: like array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
+                # sample_range = np.arange(sc_sync[i][0], sc_sync[i+1][0] + 1).astype("int")
+                # cam_frame_range = np.linspace(sc_sync[i][1], sc_sync[i+1][1], len(sample_range))
+                # rungTouch_arr[f'frame_{camera}'][sample_range] = cam_frame_range

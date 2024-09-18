@@ -15,10 +15,10 @@ PIDS=()
 
 cleanup() {
     for pid in "${PIDS[@]}"; do
-        kill "$pid" 2>/dev/null
+        sudo kill "$pid" 2>/dev/null
     done
     tmux kill-session -t $tmux_session
-    pkill python3
+    sudo pkill python3
     libcamera-vid -t 300 >/dev/null # refresh the camera
 }
 
@@ -43,7 +43,7 @@ wait_or_upload() {
         echo "uploading $csv_file and $vid_file"
         scp $csv_file ${remote}:${ts_upload}
         if [ $? -eq 0 ]; then
-            rm $csv_file
+            rm -f $csv_file
         else
             echo $csv_file >> $failed_upload
             echo "SCP failed to upload $csv_file to $ts_upload, skip remove"
@@ -51,7 +51,7 @@ wait_or_upload() {
         sleep $sleep_time
         scp $vid_file ${remote}:${vid_upload}
         if [ $? -eq 0 ]; then
-            rm $vid_file
+            rm -f $vid_file
         else
             echo "SCP failed to upload $vid_file to $vid_upload, skip remove"
         fi
@@ -74,7 +74,7 @@ if [ -z "$1" ]; then
     exit 1
 else
     animal_name="$1"
-    upload_root="/media/bs001r/watchtower_tmp/${animal_name}"
+    upload_root="/media/bs006r/${animal_name}"
     ts_upload="${upload_root}/${camera}_video_timestamps"
     vid_upload="${upload_root}/${camera}_videos"
     csv_f=${animal_name}-${camera}*${csv_suffix}
@@ -88,8 +88,8 @@ else
 fi
 
 if [[ -f $camera_f ]]; then
-    rm $camera_f
-    rm $csv_f
+    rm -f $camera_f
+    rm -f $csv_f
 fi
 
 # Set up a trap to catch the SIGINT (Ctrl+C) signal

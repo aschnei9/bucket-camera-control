@@ -18,7 +18,7 @@ try:
     if len(sys.argv) < 2:
         raise ValueError("Please provide animal_name.")
     animal_name = sys.argv[1].strip()
-    upload_root = f"/media/bs001r/watchtower_tmp/{animal_name}"
+    upload_root = f"/media/bs006r/{animal_name}"
     log_file = f"log_{animal_name}_{get_str_now()}.txt"
     print(f"I will upload my csv to {upload_root}")
 except ValueError as e:
@@ -43,32 +43,31 @@ def record_digital(out_file, sampling_duration = 1800): # seconds, 30 minutes
     global out_csv
     cur_row = [0] * 6
     too_slow, too_quick, nrow = 0, 0, 0
-    out_csv = open(out_file, 'w', newline = "\n") # {}
-    writer = csv.writer(out_csv)
-    writer.writerow(["timestamp", "sync_pin", "beam_state", "0x5A_touch", "0x5B_touch", "light_state"])
-    begintime = time.time()
-    deadline = begintime + step_time
-    endtime = begintime + sampling_duration
-    while cur_row[0] < endtime:
-        cur_row[0] = time.time()
-        if cur_row[0] < begintime: # sampling quite quickly, going ahead of sampling_freq
-            too_quick += 1
-            continue
-        elif cur_row[0] > deadline:
-            too_slow += 1
-            cur_row[3] = -1
-            cur_row[4] = -1
-        else:
-            cur_row[3] = i2c_bus.read_word_data(0x5A, 0x00)
-            cur_row[4] = i2c_bus.read_word_data(0x5B, 0x00)
-        cur_row[1] = GPIO.input(sync_pin)
-        cur_row[2] = (GPIO.input(beam_left) << 2) | (GPIO.input(beam_middle) << 1) | (GPIO.input(beam_right))
-        cur_row[5] = GPIO.input(light_pin)
-        writer.writerow(cur_row)
-        nrow += 1
-        begintime += step_time
-        deadline += step_time
-    out_csv.close()
+    with open(out_file, 'w', newline = "\n") as out_csv: # buffering=1 => automatically flush the file
+        writer = csv.writer(out_csv)
+        writer.writerow(["timestamp", "sync_pin", "beam_state", "0x5A_touch", "0x5B_touch", "light_state"])
+        begintime = time.time()
+        deadline = begintime + step_time
+        endtime = begintime + sampling_duration
+        while cur_row[0] < endtime:
+            cur_row[0] = time.time()
+            if cur_row[0] < begintime: # sampling quite quickly, going ahead of sampling_freq
+                too_quick += 1
+                continue
+            elif cur_row[0] > deadline:
+                too_slow += 1
+                cur_row[3] = -1
+                cur_row[4] = -1
+            else:
+                cur_row[3] = i2c_bus.read_word_data(0x5A, 0x00)
+                cur_row[4] = i2c_bus.read_word_data(0x5B, 0x00)
+            cur_row[1] = GPIO.input(sync_pin)
+            cur_row[2] = (GPIO.input(beam_left) << 2) | (GPIO.input(beam_middle) << 1) | (GPIO.input(beam_right))
+            cur_row[5] = GPIO.input(light_pin)
+            writer.writerow(cur_row)
+            nrow += 1
+            begintime += step_time
+            deadline += step_time
     return too_slow, nrow
 
 try:

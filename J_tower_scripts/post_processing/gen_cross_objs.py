@@ -1,6 +1,7 @@
 from post_pro_utils import *
 from datetime import datetime, timedelta
 import numpy as np
+import pandas as pd
 import pickle
 import sys
 
@@ -33,19 +34,21 @@ def get_start_index_of_value(array, val):
             start_indices.append(i)
     return start_indices
 
-def get_closest_before(list_of_tuples, val):
-    tuples_before = [x for x in list_of_tuples if x[0] < val]
+def get_closest_before(list_of_tuples, interval):
+    start, end = interval
+    tuples_before = [x for x in list_of_tuples if x[0] < start and x[1] < end]
     if not tuples_before:
         return False
     else:
-        return min(tuples_before, key=lambda x: val - x[0])
+        return max(tuples_before, key=lambda x: x[0])
 
-def get_closest_after(list_of_tuples, val):
-    tuples_after = [x for x in list_of_tuples if x[1] > val]
+def get_closest_after(list_of_tuples, interval):
+    start, end = interval
+    tuples_after = [x for x in list_of_tuples if x[0] > start and x[1] > end]
     if not tuples_after:
         return False
     else:
-        return min(tuples_after, key=lambda x: x[1] - val)
+        return min(tuples_after, key=lambda x: x[0])
 
 def get_onLadder_interval_during_beamBreak(beam_interval, edge_touch_interval):
     if len(beam_interval) != 2:
@@ -69,6 +72,8 @@ def simple_get_valid_cross(rungTouch_arr, save_obj):
     a = rungTouch_arr['touch_0x5A']
     b = rungTouch_arr['touch_0x5B']
     touched = ((a > 0) & (a < 2000)) | ((b > 0) & (b < 2000))
+    if sum(touched) == 0:
+        return []
     crosses = range_grouping(rungTouch_arr['sample_idx'][touched], grace = 200) # 0.2s air time allowance
     valid_crosses = []
     for c in crosses:
@@ -97,31 +102,27 @@ def simple_get_valid_cross(rungTouch_arr, save_obj):
         valid_crosses.append(cd)
     return valid_crosses
 
+def remove_beam_broken_glitch(intervals, threshold = 100): # beam need to be broken for at least 0.1 seconds
+    return [x for x in intervals if x[1] - x[0] > threshold]
+
 def get_valid_crosses_range(rungTouch_arr, save_obj):
     all_touches = save_obj['touch_interval_0x5A'] + save_obj['touch_interval_0x5B']
     # get the range for all time of left, middle, right beam broken
-    l_beam, m_beam, r_beam = [overlap_merging(find_ranges(rungTouch_arr[x]), grace_value = 1000) for x in ['beam_left', 'beam_middle', 'beam_right']]
+    l_beam, m_beam, r_beam = [overlap_merging(remove_beam_broken_glitch(find_ranges(rungTouch_arr[x])), grace_value = 1000) for x in ['beam_left', 'beam_middle', 'beam_right']]
     valid_crosses = []
     for middle_beam_broken in m_beam:
-        m_broke_start, m_broke_end = middle_beam_broken
         if valid_crosses:
             last_cross = valid_crosses[-1]
-            if last_cross["cross_end"] > m_broke_start:
+            if last_cross["cross_end"] > middle_beam_broken[0]:
                 ''' The end of last cross is later than this middle beam break, that means:
                 The mouse triggered middle beam multiple times in a cross. For example,
                 went under the ladder, went back and forth, tail block the middle beam after he passed '''
                 last_cross["middle_beam_broken"].append(middle_beam_broken)
                 continue
-        l_beam_before = get_closest_before(l_beam, m_broke_start) # starts earlier than middle beam
-        r_beam_before = get_closest_before(r_beam, m_broke_start)
-        l_beam_after = get_closest_after(l_beam, m_broke_end) # ends later than middle beam
-        r_beam_after = get_closest_after(r_beam, m_broke_end)
-        cd={"middle_beam_broken" : [middle_beam_broken], # cd for cross dictionary
-            "left_beam_broken_before" : l_beam_before,
-            "right_beam_broken_before" : r_beam_before,
-            "left_beam_broken_after" : l_beam_after,
-            "right_beam_broken_after" : r_beam_after,
-        }
+        l_beam_before = get_closest_before(l_beam, middle_beam_broken) # starts earlier than middle beam
+        r_beam_before = get_closest_before(r_beam, middle_beam_broken)
+        l_beam_after = get_closest_after(l_beam, middle_beam_broken) # ends later than middle beam
+        r_beam_after = get_closest_after(r_beam, middle_beam_broken)
         if (not l_beam_after and not r_beam_after) or (not l_beam_before) and (not r_beam_before):
             msg = f"cross spam between 2 digital files, skip. middle beam broekn at {middle_beam_broken}\n"
             msg += f"beam broken before: {l_beam_before}, {l_beam_before}\n"
@@ -163,37 +164,45 @@ def get_valid_crosses_range(rungTouch_arr, save_obj):
         side_beam_post = r_beam_after if exit_right else l_beam_after
         onLadder_during_pre_beam = get_onLadder_interval_during_beamBreak(side_beam_pre, all_touches)
         onLadder_during_post_beam = get_onLadder_interval_during_beamBreak(side_beam_post, all_touches)
-        if onLadder_during_pre_beam:
-            cd["cross_start"] = onLadder_during_pre_beam[-1][0] if enter_right != exit_right else onLadder_during_pre_beam[0][0] # things are different in a u-turn situation
-        else:
-            cd["cross_start"] = side_beam_pre[0]
-        if onLadder_during_post_beam:
-            cd["cross_end"] = onLadder_during_post_beam[0][1] if enter_right != exit_right else onLadder_during_post_beam[-1][1]
-        else:
-            cd["cross_end"] = side_beam_post[0]
         err_msg = ''
-        if (not onLadder_during_pre_beam) and (not onLadder_during_post_beam):
-            err_msg += "error1_NoPreOrPostEdgeTouch_"
-        elif not onLadder_during_pre_beam:
-            err_msg += "error2_NoPreEdgeTouch_"
-        elif not onLadder_during_post_beam:
-            err_msg += "error3_NoPostEdgeTouch_"
-        if cd["cross_end"] > side_beam_post[-1]:
-            cd["cross_end"] = side_beam_post[-1]
-            err_msg += "error4_TouchEndsAfterBeam_"
-        if cd["cross_start"] < side_beam_pre[0]:
-            cd["cross_start"] = side_beam_pre[0]
-            err_msg += "error5_TouchStartsBeforeBeam_"
-        if len(onLadder_during_pre_beam) == 0:
-            cd["direction"] = f"error1_NoPreEdgeTouch_{direction}"
-            cd["cross_start"] = side_beam_pre[0]
-        cd["direction"] = f"{err_msg}{direction}"
-        cd["cross_duration"] = (cd["cross_end"] - cd["cross_start"])/rung_sampling_Hz
-        # if cd["cross_duration"] < 0.2:
-        #     print(f"The duration is too short: {cd['cross_duration']} problematic, skip.")
-        #     continue
-        cd["touch_interval_0x5A"] = jitter_free_TI(rungTouch_arr, cd["cross_start"], cd["cross_end"] + 1, side = "0x5A")
-        cd["touch_interval_0x5B"] = jitter_free_TI(rungTouch_arr, cd["cross_start"], cd["cross_end"] + 1, side = "0x5B")
+        if onLadder_during_pre_beam:
+            if "uturn" in direction:
+                cs = onLadder_during_pre_beam[0][0] # cs: cross start
+            else:
+                cs = onLadder_during_pre_beam[-1][0]
+            if cs < side_beam_pre[0]:
+                err_msg += "error1_TouchStartsBeforeBeam_"
+                cs = side_beam_pre[0]
+        else:
+            err_msg += "error2_NoTouchDuringPreBeam_"
+            cs = side_beam_pre[0]
+        if onLadder_during_post_beam:
+            if "uturn" in direction:
+                ce = onLadder_during_post_beam[-1][1] # ce: cross end
+            else:
+                ce = onLadder_during_post_beam[0][1]
+            if ce > side_beam_post[1]:
+                err_msg += "warning3_TouchEndsAfterBeam_" # mouse some times scretch their hind limb
+                ce = side_beam_post[1]
+        else:
+            err_msg += "warning4_NoTouchDuringPostBeam_" # mouse often jump from 5,6 rung and directly land on the other side
+            ce = side_beam_post[1]
+        cd = { # cd : cross dictionary
+            "middle_beam_broken" : [middle_beam_broken],
+            "left_beam_broken_before" : l_beam_before,
+            "right_beam_broken_before" : r_beam_before,
+            "left_beam_broken_after" : l_beam_after,
+            "right_beam_broken_after" : r_beam_after,
+            "direction" : f"{err_msg}{direction}",
+            "cross_start" : cs,
+            "cross_end" : ce,
+            "cross_duration" : (ce - cs)/rung_sampling_Hz
+        }
+        if cd["cross_duration"] < 0.2:
+            print(f"The duration is too short: {cd['cross_duration']} problematic, skip. \n{cd}")
+            continue
+        cd["touch_interval_0x5A"] = jitter_free_TI(rungTouch_arr, cs, ce + 1, side = "0x5A")
+        cd["touch_interval_0x5B"] = jitter_free_TI(rungTouch_arr, cs, ce + 1, side = "0x5B")
         valid_crosses.append(cd)
     return valid_crosses
 
@@ -211,31 +220,47 @@ def find_frame_in_video(frame_num, videofile_start_end):
         vidfile_str = vidfile_str + filename.split('/')[-1] + ' '
         start_frame, end_frame = start_end
         if start_frame <= frame_num and frame_num <= end_frame:
-            # return the relative frame number in that video file
-            return (frame_num - start_frame, filename)
+            relative_frame_num = frame_num - start_frame + 2
+            return (relative_frame_num, filename)
     return (-33, f"{frame_cant_find_err} {vidfile_str}") # error code
 
+buf = video_cut_buffer * fps
 def fill_video_attribute(cam, videofile_start_end, c_dict, rungTouch_arr):
-    global_frame_start = rungTouch_arr[f"frame_{cam}"][c_dict["cross_start"]]
-    global_frame_end = rungTouch_arr[f"frame_{cam}"][c_dict["cross_end"]]
+    ra_in_range = rungTouch_arr[c_dict["cross_start"]:c_dict["cross_end"]]
+    global_frame_start = ra_in_range[f"frame_{cam}"][0]
+    global_frame_end = ra_in_range[f"frame_{cam}"][-1]
+    cut_s = global_frame_start - buf
+    cut_e = global_frame_end + buf
+    ra_in_range = pd.DataFrame(ra_in_range)
+    grouped = ra_in_range.groupby(f"frame_{cam}")
+    frame_sample_dict = {}
+    for frame in grouped.groups:
+        samples = grouped.get_group(frame)['sample_idx'].values
+        frame_sample_dict[frame] = (samples[0], samples[-1])
     c_dict[f"frame_start_end_{cam}"] = (global_frame_start, global_frame_end)
-    s_frame_idx, s_filename = find_frame_in_video(global_frame_start, videofile_start_end)
-    e_frame_idx, e_filename = find_frame_in_video(global_frame_end, videofile_start_end)
-    if frame_cant_find_err in s_filename or frame_cant_find_err in s_filename:
-        return c_dict
-    if s_filename == e_filename:
-        c_dict[f"video_files_{cam}"] = [s_filename]
-        c_dict[f"inVideo_frame_start_end_{cam}"] = [(s_frame_idx, e_frame_idx)]
+    c_dict[f"cut_start_end_{cam}"] = (cut_s, cut_e)
+    c_dict[f'frame_sample_dict_{cam}'] = frame_sample_dict
+    # s_frame_idx, s_frame_f = find_frame_in_video(global_frame_start, videofile_start_end)
+    # e_frame_idx, e_frame_f = find_frame_in_video(global_frame_end, videofile_start_end)
+    s_cut_idx, s_cut_f = find_frame_in_video(cut_s, videofile_start_end)
+    e_cut_idx, e_cut_f = find_frame_in_video(cut_e, videofile_start_end)
+    for fname in [s_cut_f, e_cut_f]:
+        if frame_cant_find_err in fname:
+            return c_dict
+    if s_cut_f == e_cut_f:
+        c_dict[f"video_files_{cam}"] = [s_cut_f]
+        c_dict[f"inVideo_frame_start_end_{cam}"] = [(s_cut_idx, e_cut_idx)]
     else:
-        c_dict[f"video_files_{cam}"] = [s_filename, e_filename]
-        global_start, global_end = videofile_start_end[s_filename]
-        s_video_last_frame = global_end - global_start + 1
-        c_dict[f"inVideo_frame_start_end_{cam}"] = [(s_frame_idx, s_video_last_frame), (1, e_frame_idx)]
+        c_dict[f"video_files_{cam}"] = [s_cut_f, e_cut_f]
+        vid_start, vid_end = videofile_start_end[e_cut_f]
+        s_video_last_frame = vid_end - vid_start + 1
+        c_dict[f"inVideo_frame_start_end_{cam}"] = [(s_cut_idx, s_video_last_frame), (1, e_cut_idx)]
     return c_dict
 
 def generate_cross_obj(rungTouch_file, file_base, animal):
     initialized_variables(file_base, animal)
     start_time = rungTouch_file.replace(ladder_csv_prefix, "").replace(ladder_csv_postfix, "")
+    print(ladder_csv_prefix)
     start_datetime = datetime.strptime(start_time, "%Y-%m-%d_%H-%M-%S")
     rungTouch_arr = create_align_matrix(rungTouch_file)
     time_past = round( len(rungTouch_arr['sample_idx']) / rung_sampling_Hz )
@@ -260,7 +285,7 @@ def generate_cross_obj(rungTouch_file, file_base, animal):
         save_obj[f"{device}_activate_seconds"] = device_activity
     # The mouse should only be able to break 1 beam at a time, if this happens, it usually means that the beam is blocked by something else
     beam_stats = save_obj["beam_state_activate_seconds"]
-    if sum(beam_stats) > (time_past + 30):
+    if sum(beam_stats) > (time_past + 10):
         save_obj["hardware_issue"] = "beam_blocked_by_something_else"
         print(f"beam blocked by something else, the activation time was: {beam_stats}")
         valid_cross_dicts = simple_get_valid_cross(rungTouch_arr, save_obj)
@@ -287,11 +312,10 @@ def generate_cross_obj(rungTouch_file, file_base, animal):
     print(f"{obj_fname} has {len(save_obj['valid_crosses'])} crosses. Successfully written!")
     return obj_fname, save_obj
 
-animal = "RCC00020"
-file_base = "/media/bs001r/watchtower_tmp"
-rungTouch_file= f"{file_base}/{animal}/touch_digital/{animal}-ladder_startAt_2024-09-11_20-27-04_digital.csv"
-
 # animal = "RCC00020"
 # file_base = "/media/bs001r/watchtower_tmp"
-# rungTouch_file= f"{file_base}/{animal}/touch_digital/{animal}-ladder_startAt_2024-09-10_20-14-11_digital.csv"
-# obj_fname, save_obj = generate_cross_obj(rungTouch_file, file_base, animal)
+# rungTouch_file= f"{file_base}/{animal}/touch_digital/{animal}-ladder_startAt_2024-09-11_20-27-04_digital.csv"
+
+animal = "RCC00022"
+file_base = "/media/bs006r"
+rungTouch_file = f'{file_base}/{animal}/touch_digital/{animal}-ladder_startAt_2024-09-18_03-09-29_digital.csv'

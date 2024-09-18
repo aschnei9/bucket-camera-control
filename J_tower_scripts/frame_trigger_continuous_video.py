@@ -14,6 +14,7 @@ frame_ts_queue = []
 last_frame_ts = None  # Last frame timestamp for checking dropped frames
 dropped_frame_threshold = 1.5 * (1 / frame_rate)  # Allow some margin (1.5x the expected time)
 frame_count = -1
+sync_pin_trig = None
 try:
     if len(sys.argv) < 3:
         raise ValueError("Please provide both animal_name and start_frame.")
@@ -31,20 +32,6 @@ try:
 except ValueError as e:
     print(f"Error: {e}")
     sys.exit(1)
-
-def get_time_stamp(request):
-    global frame_ts_queue
-    frame_ts_queue.append(time.time())
-
-# def get_time_stamp(request):
-#     global last_frame_ts, dropped_frame_threshold
-#     current_frame_ts = time.time()
-#     if last_frame_ts is not None:
-#         time_diff = current_frame_ts - last_frame_ts
-#         if time_diff > dropped_frame_threshold:
-#             print(f"Dropped frame detected! Time since last frame: {time_diff:.4f} seconds")
-#             write_log(log_file, f"Dropped frame at frame {frame_count + 1}, time difference: {time_diff:.4f}\n")
-#     last_frame_ts = current_frame_ts
 
 def graceful_exit(picam2, output_class):
     if picam2:
@@ -70,7 +57,7 @@ class SplitFileOutput(Output):
         self.tsfile = open(f'{fname_base}_sync_timestamp.csv', 'w')
         self.vidfile = open(f'{fname_base}.h264', 'wb')
         self.csv_writer = csv.writer(self.tsfile)
-        self.csv_writer.writerow(["timestamp", "sync_pin", "frame_count"])
+        self.csv_writer.writerow(["timestamp", "sync_pin", "frame_count", "frame_sync_pulse_delay"])
 
     def outputframe(self, frame, keyframe=True, timestamp=None):
         if keyframe and (time.time() - self.file_start_time >= self.duration):
@@ -78,15 +65,34 @@ class SplitFileOutput(Output):
             self.vidfile.close()
             self.tsfile.close()
             self._start_new_recording()
-        frame_ts = frame_ts_queue.pop(0)
+        frame_ts, sync_pin_status, last_sync_ts = frame_ts_queue.pop(0)
         global frame_count
         frame_count += 1
-        self.csv_writer.writerow([frame_ts, GPIO.input(sync_pin), frame_count])
+        if last_sync_ts != -1:
+            frame_sync_trigger_lag = round(frame_ts - last_sync_ts, 7)
+        else:
+            frame_sync_trigger_lag = -1
+        self.csv_writer.writerow([frame_ts, sync_pin_status, frame_count, frame_sync_trigger_lag])
         self.vidfile.write(frame)
+
+# def record_sync(channel):
+#     global sync_pin_trig
+#     sync_pin_trig = time.time()
+
+def get_time_stamp(request):
+    global frame_ts_queue
+    global sync_pin_trig
+    if sync_pin_trig:
+        frame_ts_queue.append((time.time(), GPIO.input(sync_pin), sync_pin_trig))
+        sync_pin_trig = None
+    else:
+        frame_ts_queue.append((time.time(), GPIO.input(sync_pin), -1))
 
 try:
     GPIO.setmode(GPIO.BCM)
-    GPIO.setup(sync_pin, GPIO.IN)
+    GPIO.setup(sync_pin, GPIO.IN, pull_up_down=GPIO.PUD_UP)
+    # sync pulse len is at most 5s, 6000 bouncetime would be good
+    # GPIO.add_event_detect(sync_pin, GPIO.RISING, callback=record_sync, bouncetime=1)
 except ValueError as e:
     print("Did you reinstall the new (not old) rpi-lgpio package?")
     print("Or did you clean up the last GPIO pin session?")
@@ -98,9 +104,8 @@ config = picam2.create_video_configuration()
 config["controls"]["ColourGains"] = (1.0, 1.5)
 config['buffer_count'] = 30
 
-# frame_duration_limit = 1000000 // frame_rate
-# config["controls"]["FrameDurationLimits"] = (frame_duration_limit, frame_duration_limit)
-# config["controls"]["ColourGains"] = (1.0, 1.5)
+frame_duration_limit = 1000000 // frame_rate
+config["controls"]["FrameDurationLimits"] = (frame_duration_limit, frame_duration_limit)
 
 picam2.configure(config)
 picam2.pre_callback = get_time_stamp
@@ -115,8 +120,14 @@ encoder = H264Encoder(bitrate=10000000)
 output = SplitFileOutput(animal_name, camera, file_duration)
 try:
     picam2.start_recording(encoder, output)
+    sees_sync = False
     while True:
-        write_log(log_file, f"{get_str_now()} at frame: {frame_count}\n")
-        time.sleep(500)
+        res = GPIO.input(sync_pin)
+        if res and not sees_sync:
+            sync_pin_trig = time.time()
+            sees_sync = True
+        if not res:
+            sees_sync = False
+        time.sleep(0.001)
 except KeyboardInterrupt:
     graceful_exit(picam2, output)

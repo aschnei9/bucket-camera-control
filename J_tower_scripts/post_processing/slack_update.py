@@ -1,4 +1,4 @@
-# conda activate /hlabhome/chopra.r/.conda/envs/chopravi/
+# conda activate hlab
 import requests
 import os
 import time
@@ -92,7 +92,7 @@ while True:
 
 
 import pickle
-rungTouch_obj_file = '/media/bs006r/RCC00022/rungTouch_objs/rungTouch_RCC00022_2024-09-18_02-37-46_To_2024-09-18_03-07-46.pkl'
+rungTouch_obj_file = '/media/bs006r/RCC00020/rungTouch_objs/rungTouch_RCC00020_2024-09-19_22-46-58_To_2024-09-19_23-16-58.pkl'
 with open(rungTouch_obj_file, 'rb') as f:
     rungTouch_obj = pickle.load(f)
 

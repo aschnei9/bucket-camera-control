@@ -220,28 +220,32 @@ def find_frame_in_video(frame_num, videofile_start_end):
         vidfile_str = vidfile_str + filename.split('/')[-1] + ' '
         start_frame, end_frame = start_end
         if start_frame <= frame_num and frame_num <= end_frame:
-            relative_frame_num = frame_num - start_frame + 2
+            # 1 for indexing
+            # 1 for sync pulse is record at the end of the frame
+            # 1 for frame index start at 1
+            relative_frame_num = frame_num - start_frame + 3
             return (relative_frame_num, filename)
     return (-33, f"{frame_cant_find_err} {vidfile_str}") # error code
 
 buf = video_cut_buffer * fps
 def fill_video_attribute(cam, videofile_start_end, c_dict, rungTouch_arr):
+    assert c_dict["cross_start"] < c_dict["cross_end"], f"Error, cross_end <= cross_start, check:\n{c_dict}"
     ra_in_range = rungTouch_arr[c_dict["cross_start"]:c_dict["cross_end"]]
-    global_frame_start = ra_in_range[f"frame_{cam}"][0]
-    global_frame_end = ra_in_range[f"frame_{cam}"][-1]
-    cut_s = global_frame_start - buf
-    cut_e = global_frame_end + buf
+    global_fs = ra_in_range[f"frame_{cam}"][0] # global frame start
+    global_fe = ra_in_range[f"frame_{cam}"][-1] # global frame end
+    cut_s = global_fs - buf
+    cut_e = global_fe + buf
     ra_in_range = pd.DataFrame(ra_in_range)
     grouped = ra_in_range.groupby(f"frame_{cam}")
     frame_sample_dict = {}
     for frame in grouped.groups:
         samples = grouped.get_group(frame)['sample_idx'].values
         frame_sample_dict[frame] = (samples[0], samples[-1])
-    c_dict[f"frame_start_end_{cam}"] = (global_frame_start, global_frame_end)
+    c_dict[f"frame_start_end_{cam}"] = (global_fs, global_fe)
     c_dict[f"cut_start_end_{cam}"] = (cut_s, cut_e)
     c_dict[f'frame_sample_dict_{cam}'] = frame_sample_dict
-    # s_frame_idx, s_frame_f = find_frame_in_video(global_frame_start, videofile_start_end)
-    # e_frame_idx, e_frame_f = find_frame_in_video(global_frame_end, videofile_start_end)
+    # s_frame_idx, s_frame_f = find_frame_in_video(global_fs, videofile_start_end)
+    # e_frame_idx, e_frame_f = find_frame_in_video(global_fe, videofile_start_end)
     s_cut_idx, s_cut_f = find_frame_in_video(cut_s, videofile_start_end)
     e_cut_idx, e_cut_f = find_frame_in_video(cut_e, videofile_start_end)
     for fname in [s_cut_f, e_cut_f]:

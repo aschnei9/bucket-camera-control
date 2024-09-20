@@ -74,6 +74,12 @@ def get_cross_frames(cut_dict, camera):
     cut_end = frame_end + buf # it's ok to go over the video limit, will deal with that later
     return (cut_start, cut_end)
 
+def count_lines(filename):
+    if filename not in vid_frameNum_dict:
+        with open(filename) as f:
+            vid_frameNum_dict[filename] = len(f.readlines())
+    return vid_frameNum_dict[filename]
+
 
         # if onLadder_during_pre_beam:
         #     cd["cross_start"] = onLadder_during_pre_beam[-1][0] if enter_right != exit_right else onLadder_during_pre_beam[0][0] # things are different in a u-turn situation

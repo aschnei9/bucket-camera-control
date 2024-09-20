@@ -1,12 +1,9 @@
-# conda activate /hlabhome/chopra.r/.conda/envs/chopravi/
+# conda activate hlab
 
 import cv2
 import os
 import pickle
 from post_pro_utils import *
-
-buf = video_cut_buffer * fps
-vid_frameNum_dict = {}
 
 def cut_cross_clips(cut_dicts, camera, animal, rungTouch_obj_start):
     root = f"/media/bs006r/{animal}"
@@ -63,16 +60,9 @@ def cut_cross_clips(cut_dicts, camera, animal, rungTouch_obj_start):
                     # del cut_dict['cross_frames']
     return videos_written
 
-def count_lines(filename):
-    if filename not in vid_frameNum_dict:
-        with open(filename) as f:
-            vid_frameNum_dict[filename] = len(f.readlines())
-    return vid_frameNum_dict[filename]
-
 def get_cut_dict(cross_dict, camera):
     if f'inVideo_frame_start_end_{camera}' not in cross_dict.keys():
         print(f"no video aligned for cross at sample {cross_dict['cross_start']} - {cross_dict['cross_end']}")
-        # print(cross_dict)
         return False
     inVideo_start_end = cross_dict[f'inVideo_frame_start_end_{camera}']
     timestamp_files = cross_dict[f'video_files_{camera}']

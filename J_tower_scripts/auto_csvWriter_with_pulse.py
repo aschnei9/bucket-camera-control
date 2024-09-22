@@ -26,9 +26,9 @@ except ValueError as e:
     sys.exit(1)
 
 reset_mpr121(0x5B)
-# validate_rungs(0x5B, "B")
+validate_rungs(0x5B, "B")
 reset_mpr121(0x5A)
-# validate_rungs(0x5A, "A")
+validate_rungs(0x5A, "A")
 print(f"MPR121 reset to desired settings. {read_touch_status(0x5B)}, {read_touch_status(0x5A)}")
 
 '''
@@ -84,22 +84,22 @@ except ValueError as e:
     print(f"Error: {e}")
     sys.exit(1)
 
-# try:
-#     # validate_beams
-#     for GPIO_pin, position in zip([beam_left, beam_middle, beam_right], ["left", "middle", "right"]):
-#         while True:
-#             input(f"block the {position} beam. Press Enter when done")
-#             if GPIO.input(GPIO_pin) == 0:
-#                 print(f"I didn't sense the {position} beam blocked, try again...")
-#                 print(f"3 beams I sensed are: {GPIO.input(beam_left)}, {GPIO.input(beam_middle)}, {GPIO.input(beam_right)}")
-#                 continue
-#             else:
-#                 print(f"The {position} beam broken, good!!!")
-#                 break
-# except KeyboardInterrupt:
-#     GPIO.cleanup()
-#     print("GPIO cleanup done.")
-#     exit(1)
+try:
+    # validate_beams
+    for GPIO_pin, position in zip([beam_left, beam_middle, beam_right], ["left", "middle", "right"]):
+        while True:
+            input(f"block the {position} beam. Press Enter when done")
+            if GPIO.input(GPIO_pin) == 0:
+                print(f"I didn't sense the {position} beam blocked, try again...")
+                print(f"3 beams I sensed are: {GPIO.input(beam_left)}, {GPIO.input(beam_middle)}, {GPIO.input(beam_right)}")
+                continue
+            else:
+                print(f"The {position} beam broken, good!!!")
+                break
+except KeyboardInterrupt:
+    GPIO.cleanup()
+    print("GPIO cleanup done.")
+    exit(1)
 print("Beam validation completed successfully.")
 
 try:

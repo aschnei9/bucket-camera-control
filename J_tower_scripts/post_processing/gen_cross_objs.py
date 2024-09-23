@@ -274,8 +274,8 @@ def generate_cross_obj(rungTouch_file, file_base, animal):
     start_str = start_datetime.strftime('%Y-%m-%d_%H-%M-%S')
     end_str = end_datetime.strftime('%Y-%m-%d_%H-%M-%S')
     save_obj = {
-        "videos_0x5B" : False,
-        "videos_0x5A" : False,
+        "videos_0x5B_status" : False,
+        "videos_0x5A_status" : False,
         "touch_interval_0x5A" : get_rungTouch_interval(rungTouch_arr["touch_0x5A"]),
         "touch_interval_0x5B" : get_rungTouch_interval(rungTouch_arr["touch_0x5B"]),
         "start_date_time": start_datetime,

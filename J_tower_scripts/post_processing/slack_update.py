@@ -9,15 +9,15 @@ import pickle
 
 base = "/media/bs006r"
 device_dict = {
-    'cage1-ladder' : '128.252.128.145',
-    'cage1-camera1' : '128.252.76.131',
-    'cage1-camera2' : '128.252.76.136',
-    'cage2-ladder' : '128.252.128.98',
-    'cage2-camera1' : '128.252.76.106',
-    'cage2-camera2' : '128.252.76.204',
-    'cage3-ladder' : '128.252.76.28',
-    'cage3-camera1' : '128.252.128.63',
-    'cage3-camera2' : '128.252.76.16'
+    'RCC00021-ladder' : '128.252.128.145',
+    'RCC00021-camera1' : '128.252.76.131',
+    'RCC00021-camera2' : '128.252.76.136',
+    'RCC00022-ladder' : '128.252.128.98',
+    'RCC00022-camera1' : '128.252.76.106',
+    'RCC00022-camera2' : '128.252.76.204',
+    'RCC00023-ladder' : '128.252.76.28',
+    'RCC00023-camera1' : '128.252.128.63',
+    'RCC00023-camera2' : '128.252.76.16'
 }
 
 def get_recent_files(folder_path):
@@ -56,7 +56,6 @@ def main():
                 else:
                     done_list.append(last_digital_f)
                 print(last_digital_f)
-                time.sleep(3) # make sure that the timestamp file is uploaded
                 obj_fname, cross_obj = generate_cross_obj(f"{digi_folder}/{last_digital_f}", base, animal)
                 valid_crosses = cross_obj['valid_crosses']
                 light_on = cross_obj['light_state_activate_seconds']
@@ -66,7 +65,7 @@ def main():
                     s = side.replace("videos_", "")
                     if video_status != "good":
                         msg += f"\n \t video on {s} is not good, status: {video_status} \n"
-                    if not cross_obj[side]:
+                    if not video_status:
                         device = f"{animal}-{camera}"
                         msg += f"\n \t ERORR!!!!!! video on {s} is down, check: \n ssh {device}@{device_dict[device]}\n"
                 msg += f"\t {len(valid_crosses)} crosses, lasted {[c['cross_duration'] for c in valid_crosses]} seconds\n"
@@ -92,7 +91,7 @@ while True:
 
 
 import pickle
-rungTouch_obj_file = '/media/bs006r/RCC00020/rungTouch_objs/rungTouch_RCC00020_2024-09-19_22-46-58_To_2024-09-19_23-16-58.pkl'
+rungTouch_obj_file = '/media/bs006r/RCC00020/rungTouch_objs/rungTouch_RCC00020_2024-09-23_14-12-45_To_2024-09-23_14-42-45.pkl'
 with open(rungTouch_obj_file, 'rb') as f:
     rungTouch_obj = pickle.load(f)
 

@@ -104,8 +104,8 @@ config = picam2.create_video_configuration()
 config["controls"]["ColourGains"] = (1.0, 1.5)
 config['buffer_count'] = 30
 
-frame_duration_limit = 1000000 // frame_rate
-config["controls"]["FrameDurationLimits"] = (frame_duration_limit, frame_duration_limit)
+# frame_duration_limit = 1000000 // frame_rate
+# config["controls"]["FrameDurationLimits"] = (frame_duration_limit, frame_duration_limit)
 
 picam2.configure(config)
 picam2.pre_callback = get_time_stamp
@@ -113,8 +113,6 @@ picam2.pre_callback = get_time_stamp
 device = get_hostname()
 cage_num, camera = device.split("-")
 log_file = f"log_{device}_{get_str_now()}.txt"
-ts_upload = f"/media/bs001r/watchtower_tmp/{animal_name}/{camera}_video_timestamps"
-vid_upload = f"/media/bs001r/watchtower_tmp/{animal_name}/{camera}_videos"
 
 encoder = H264Encoder(bitrate=10000000)
 output = SplitFileOutput(animal_name, camera, file_duration)

@@ -38,13 +38,14 @@ def pulse(pin1, duration):
     led_pin.value(0)
 
 # for frame triggering
-frame_trigger_pin = PWM(Pin(16))
 framerate = 60
 shutter = 6000 # In microseconds
-
 frame_length = 1000000 / framerate
-frame_trigger_pin.freq(framerate)
-frame_trigger_pin.duty_u16(int((1 - (shutter - 14) / frame_length) * 65535))
+
+for pin_num in [16, 17]:
+    frame_trigger_pin = PWM(Pin(pin_num))
+    frame_trigger_pin.freq(framerate)
+    frame_trigger_pin.duty_u16(int((1 - (shutter - 14) / frame_length) * 65535))
 
 start_time = utime.time()
 next_pulse = start_time
@@ -54,7 +55,7 @@ while True:
     if now >= next_pulse:
         pusle_duration = random.randint(2, 10)/2
         pulse(sync_pin, pusle_duration)
-        update_light(bright_threhold = 40000)
+        update_light(bright_threhold = 2000) # 40000
         next_pulse += pulse_len
     else:
         utime.sleep(next_pulse - now)

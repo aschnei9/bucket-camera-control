@@ -9,7 +9,7 @@ sleep_time=12
 remote="jimmy.zhong@marvin.wustl.edu"
 last_frame=0
 
-# sudo bash -c 'echo 1 > /sys/module/imx296/parameters/trigger_mode'
+sudo bash -c 'echo 1 > /sys/module/imx296/parameters/trigger_mode'
 # Array to keep track of background PIDs
 PIDS=()
 

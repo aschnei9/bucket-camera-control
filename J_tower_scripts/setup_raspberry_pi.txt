@@ -49,7 +49,8 @@ done
 done
 
 ## to stream video remotely
-libcamera-vid --framerate 60 --awbgains 1,1.5 -o focus.h264 -t 1000; scp focus.h264 jimmy.zhong@marvin.wustl.edu:/media/bs001r/watchtower_tmp/RCC00015
+sudo bash -c 'echo 1 > /sys/module/imx296/parameters/trigger_mode'
+libcamera-vid --awbgains 1,1.5 -o focus.h264 -t 1000; scp focus.h264 jimmy.zhong@marvin.wustl.edu:/media/bs001r/watchtower_tmp/RCC00015
 
 ## to count frames in a video
 for f in camera1_videos/*; do
@@ -81,8 +82,6 @@ $pubkey = Get-Content $pubkeypath
 ssh cage2-camera1@128.252.76.106 "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
 ssh cage2-camera2@128.252.76.204"mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
 ssh cage4-ladder@128.252.128.226 "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
-
-
 
 
 scp -r J_tower_scripts cage1-ladder@128.252.128.145:~/Desktop

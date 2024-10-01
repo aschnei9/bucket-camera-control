@@ -89,11 +89,22 @@ while True:
     print(f"sleeping for {time_to_sleep}s")
     time.sleep(time_to_sleep)
 
-
+## individual crosses checking
 import pickle
-rungTouch_obj_file = '/media/bs006r/RCC00020/rungTouch_objs/rungTouch_RCC00020_2024-09-23_14-12-45_To_2024-09-23_14-42-45.pkl'
+from glob import glob
+rungTouch_obj_file = glob('/media/bs006r/RCC00020/rungTouch_objs/rungTouch_RCC00020_2024-09-27_14-17*.pkl')[0]
 with open(rungTouch_obj_file, 'rb') as f:
     rungTouch_obj = pickle.load(f)
 
-for i, cross in enumerate(rungTouch_obj['valid_crosses']):
-    print(i, cross["cross_start"], cross["inVideo_frame_start_end_camera1"], cross["inVideo_frame_start_end_camera2"])
+def print_cross(cd):
+    print(f'cross start, end, duration: {cd["cross_start"]}, {cd["cross_end"]}, {cd["cross_duration"]}')
+    print(f'outside touches {cd["touch_interval_0x5A"]}')
+    print(f'inside touches {cd["touch_interval_0x5B"]}')
+
+for i in range(min(5, len(rungTouch_obj['valid_crosses']))):
+    print_cross(rungTouch_obj['valid_crosses'][i])
+    print("---")
+
+animal = "RCC00022"
+file_base = "/media/bs006r"
+rungTouch_file = f'{file_base}/{animal}/touch_digital/{animal}-ladder_startAt_2024-09-18_03-09-29_digital.csv'

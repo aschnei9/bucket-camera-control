@@ -7,17 +7,27 @@ from gen_cross_objs import *
 from extract_cross_clips import *
 import pickle
 
-base = "/media/bs006r"
+base = "/media/bs005r"
+cage1_animal = "JMN00002"
+cage2_animal = "RCC00024"
+cage3_animal = "RCC00023"
+cage4_animal = "JMN00001"
+
+animals = [cage1_animal, cage2_animal, cage3_animal, cage4_animal]
+
 device_dict = {
-    'RCC00021-ladder' : '128.252.128.145',
-    'RCC00021-camera1' : '128.252.76.131',
-    'RCC00021-camera2' : '128.252.76.136',
-    'RCC00022-ladder' : '128.252.128.98',
-    'RCC00022-camera1' : '128.252.76.106',
-    'RCC00022-camera2' : '128.252.76.204',
-    'RCC00023-ladder' : '128.252.76.28',
-    'RCC00023-camera1' : '128.252.128.63',
-    'RCC00023-camera2' : '128.252.76.16'
+    f'{cage1_animal}-ladder' : 'cage1-ladder@128.252.128.145', # cage1
+    f'{cage1_animal}-camera1' : 'cage1-camera1@128.252.76.131',
+    f'{cage1_animal}-camera2' : 'cage1-camera2@128.252.76.136',
+    f'{cage2_animal}-ladder' : 'cage2-ladder@128.252.76.72', # cage2
+    f'{cage2_animal}-camera1' : 'cage2-camera1@128.252.76.202',
+    f'{cage2_animal}-camera2' : 'cage2-camera2@128.252.76.204',
+    f'{cage3_animal}-ladder' : 'cage3-ladder@128.252.76.28', # cage3
+    f'{cage3_animal}-camera1' : 'cage3-camera1@128.252.128.63',
+    f'{cage3_animal}-camera2' : 'cage3-camera2@128.252.76.16',
+    f'{cage4_animal}-ladder' : 'cage4-ladder@128.252.128.226', # cage4
+    f'{cage4_animal}-camera1' : 'cage4-camera1@128.252.76.62',
+    f'{cage4_animal}-camera2' : 'cage4-camera2@128.252.128.198'
 }
 
 def get_recent_files(folder_path):
@@ -45,7 +55,6 @@ def main():
     global msg
     global done_list
     print(len(done_list))
-    animals = ["RCC00020", "RCC00021", "RCC00022"]
     for animal in animals:
         digi_folder = f"{base}/{animal}/touch_digital"
         for last_digital_f in get_recent_files(digi_folder):
@@ -67,12 +76,12 @@ def main():
                         msg += f"\n \t video on {s} is not good, status: {video_status} \n"
                     if not video_status:
                         device = f"{animal}-{camera}"
-                        msg += f"\n \t ERORR!!!!!! video on {s} is down, check: \n ssh {device}@{device_dict[device]}\n"
+                        msg += f"\n \t ERORR!!!!!! video on {s} is down, check: \n ssh {device_dict[device]}\n"
                 msg += f"\t {len(valid_crosses)} crosses, lasted {[c['cross_duration'] for c in valid_crosses]} seconds\n"
                 for device in ["touch_0x5A", "touch_0x5B", "beam_state"]:
                     msg += f"\t {device} active for {cross_obj[f'{device}_activate_seconds']} seconds \n"
                 msg += "\n\n"
-                camera1_clips, camera2_clips = cut_video_from_rungTouch_obj(obj_fname, animal)
+                camera1_clips, camera2_clips = cut_video_from_rungTouch_obj(obj_fname, base, animal)
     msg += " \n --------------------------- \n "
     print(msg)
     send_slack_message()
@@ -88,23 +97,3 @@ while True:
     print(msg)
     print(f"sleeping for {time_to_sleep}s")
     time.sleep(time_to_sleep)
-
-## individual crosses checking
-import pickle
-from glob import glob
-rungTouch_obj_file = glob('/media/bs006r/RCC00020/rungTouch_objs/rungTouch_RCC00020_2024-09-27_14-17*.pkl')[0]
-with open(rungTouch_obj_file, 'rb') as f:
-    rungTouch_obj = pickle.load(f)
-
-def print_cross(cd):
-    print(f'cross start, end, duration: {cd["cross_start"]}, {cd["cross_end"]}, {cd["cross_duration"]}')
-    print(f'outside touches {cd["touch_interval_0x5A"]}')
-    print(f'inside touches {cd["touch_interval_0x5B"]}')
-
-for i in range(min(5, len(rungTouch_obj['valid_crosses']))):
-    print_cross(rungTouch_obj['valid_crosses'][i])
-    print("---")
-
-animal = "RCC00022"
-file_base = "/media/bs006r"
-rungTouch_file = f'{file_base}/{animal}/touch_digital/{animal}-ladder_startAt_2024-09-18_03-09-29_digital.csv'

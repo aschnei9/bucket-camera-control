@@ -2,12 +2,13 @@
 
 import cv2
 import os
+import glob
 import pickle
 from post_pro_utils import *
 
 def cut_cross_clips(cut_dicts, camera, animal, rungTouch_obj_start):
-    root = f"/media/bs006r/{animal}"
-    out_path = f'{root}/cross_clips/{rungTouch_obj_start}/{camera}'
+    global root
+    out_path = f'{root}/{animal}/cross_clips/{rungTouch_obj_start}/{camera}'
     print(f"Outputting into {out_path}")
     os.makedirs(out_path, exist_ok=True)
     vids_with_cross = []
@@ -86,7 +87,7 @@ def get_cut_dict(cross_dict, camera):
     elif len(vid_files) == 2:
         first_vid_end = inVideo_start_end[0][1]
         cut_dict["cut_start_end"] = [(cut_s, first_vid_end), (1, cut_e)]
-        cut_dict['expected_frames'] = first_vid_end - cut_s + cut_e - 1
+        cut_dict['expected_frames'] = first_vid_end - cut_s + cut_e
     else:
         print("unknown error, check cross:")
         print(cross_dict)
@@ -109,7 +110,9 @@ def extract_cross_clips(cross_dicts, camera, animal, rungTouch_obj_start):
         clips = cut_cross_clips(cut_dicts, camera, animal, rungTouch_obj_start)
     return clips, cut_dicts
 
-def cut_video_from_rungTouch_obj(rungTouch_obj_file, animal):
+def cut_video_from_rungTouch_obj(rungTouch_obj_file, file_base, animal):
+    global root
+    root = file_base
     with open(rungTouch_obj_file, 'rb') as f:
         rungTouch_obj = pickle.load(f)
     rungTouch_obj_start = rungTouch_obj['start_date_time'].strftime('%Y-%m-%d_%H-%M-%S')
@@ -121,6 +124,7 @@ def cut_video_from_rungTouch_obj(rungTouch_obj_file, animal):
     print(len(camera1_clips), len(camera2_clips))
     return camera1_clips, camera2_clips
 
-# animal = "RCC00020"
-# rungTouch_obj_file = f'/media/bs001r/watchtower_tmp/{animal}/rungTouch_objs/rungTouch_{animal}_2024-09-11_20-27-04_To_2024-09-11_20-57-04.pkl'
-# cut_video_from_rungTouch_obj(rungTouch_obj_file, animal)
+file_base = "/media/bs006r"
+animal = "RCC00023"
+# rungTouch_obj_file = glob.glob(f'{file_base}/{animal}/rungTouch_objs/rungTouch_{animal}_2024-10-06_15-36-54_To_*.pkl')[0]
+# generate_cross_obj(f"{file_base}/{animal}/touch_digital/RCC00023-ladder_startAt_2024-10-06_15-36-54_digital.csv", file_base, animal)

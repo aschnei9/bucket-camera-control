@@ -9,15 +9,18 @@ import pickle
 
 base = "/media/bs006r"
 device_dict = {
-    'RCC00021-ladder' : '128.252.128.145',
-    'RCC00021-camera1' : '128.252.76.131',
-    'RCC00021-camera2' : '128.252.76.136',
-    'RCC00022-ladder' : '128.252.128.98',
-    'RCC00022-camera1' : '128.252.76.106',
-    'RCC00022-camera2' : '128.252.76.204',
-    'RCC00023-ladder' : '128.252.76.28',
-    'RCC00023-camera1' : '128.252.128.63',
-    'RCC00023-camera2' : '128.252.76.16'
+    'cage1-ladder' : '128.252.128.145',
+    'cage1-camera1' : '128.252.76.131',
+    'cage1-camera2' : '128.252.76.136',
+    'cage4-ladder' : '128.252.128.226',
+    'cage4-camera1' : '128.252.76.62',
+    'cage4-camera2' : '128.252.128.198',
+    'cage2-ladder' : '128.252.76.72',
+    'cage2-camera1' : '128.252.76.202',
+    'cage2-camera2' : '128.252.76.204', # connected
+    'cage3-ladder' : '128.252.76.28',
+    'cage3-camera1' : '128.252.128.63',
+    'cage3-camera2' : '128.252.76.16'
 }
 
 def get_recent_files(folder_path):
@@ -45,7 +48,7 @@ def main():
     global msg
     global done_list
     print(len(done_list))
-    animals = ["RCC00020", "RCC00021", "RCC00022"]
+    animals = ['RCC00023', 'RCC00024'] # ["JMN00001", "JMN00002"] # 
     for animal in animals:
         digi_folder = f"{base}/{animal}/touch_digital"
         for last_digital_f in get_recent_files(digi_folder):
@@ -72,7 +75,7 @@ def main():
                 for device in ["touch_0x5A", "touch_0x5B", "beam_state"]:
                     msg += f"\t {device} active for {cross_obj[f'{device}_activate_seconds']} seconds \n"
                 msg += "\n\n"
-                camera1_clips, camera2_clips = cut_video_from_rungTouch_obj(obj_fname, animal)
+                camera1_clips, camera2_clips = cut_video_from_rungTouch_obj(obj_fname, base, animal)
     msg += " \n --------------------------- \n "
     print(msg)
     send_slack_message()
@@ -88,23 +91,3 @@ while True:
     print(msg)
     print(f"sleeping for {time_to_sleep}s")
     time.sleep(time_to_sleep)
-
-## individual crosses checking
-import pickle
-from glob import glob
-rungTouch_obj_file = glob('/media/bs006r/RCC00020/rungTouch_objs/rungTouch_RCC00020_2024-09-27_14-17*.pkl')[0]
-with open(rungTouch_obj_file, 'rb') as f:
-    rungTouch_obj = pickle.load(f)
-
-def print_cross(cd):
-    print(f'cross start, end, duration: {cd["cross_start"]}, {cd["cross_end"]}, {cd["cross_duration"]}')
-    print(f'outside touches {cd["touch_interval_0x5A"]}')
-    print(f'inside touches {cd["touch_interval_0x5B"]}')
-
-for i in range(min(5, len(rungTouch_obj['valid_crosses']))):
-    print_cross(rungTouch_obj['valid_crosses'][i])
-    print("---")
-
-animal = "RCC00022"
-file_base = "/media/bs006r"
-rungTouch_file = f'{file_base}/{animal}/touch_digital/{animal}-ladder_startAt_2024-09-18_03-09-29_digital.csv'

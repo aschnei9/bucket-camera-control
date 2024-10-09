@@ -244,8 +244,6 @@ def fill_video_attribute(cam, videofile_start_end, c_dict, rungTouch_arr):
     c_dict[f"frame_start_end_{cam}"] = (global_fs, global_fe)
     c_dict[f"cut_start_end_{cam}"] = (cut_s, cut_e)
     c_dict[f'frame_sample_dict_{cam}'] = frame_sample_dict
-    # s_frame_idx, s_frame_f = find_frame_in_video(global_fs, videofile_start_end)
-    # e_frame_idx, e_frame_f = find_frame_in_video(global_fe, videofile_start_end)
     s_cut_idx, s_cut_f = find_frame_in_video(cut_s, videofile_start_end)
     e_cut_idx, e_cut_f = find_frame_in_video(cut_e, videofile_start_end)
     for fname in [s_cut_f, e_cut_f]:
@@ -256,7 +254,7 @@ def fill_video_attribute(cam, videofile_start_end, c_dict, rungTouch_arr):
         c_dict[f"inVideo_frame_start_end_{cam}"] = [(s_cut_idx, e_cut_idx)]
     else:
         c_dict[f"video_files_{cam}"] = [s_cut_f, e_cut_f]
-        vid_start, vid_end = videofile_start_end[e_cut_f]
+        vid_start, vid_end = videofile_start_end[s_cut_f]
         s_video_last_frame = vid_end - vid_start + 1
         c_dict[f"inVideo_frame_start_end_{cam}"] = [(s_cut_idx, s_video_last_frame), (1, e_cut_idx)]
     return c_dict

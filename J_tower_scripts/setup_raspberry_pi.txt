@@ -65,7 +65,7 @@ ssh cage1-camera2@128.252.76.136
 
 cage2:
 ssh cage2-ladder@128.252.128.98
-ssh cage2-camera1@128.252.76.106
+ssh cage2-camera1@128.252.76.202
 ssh cage2-camera2@128.252.76.204
 
 cage3
@@ -73,6 +73,7 @@ ssh cage3-ladder@128.252.76.28
 ssh cage3-camera1@128.252.128.63
 ssh cage3-camera2@128.252.76.16
 
+cage4
 cage4-ladder@128.252.128.226
 cage4-camera1@128.252.76.62
 cage4-camera2@128.252.128.198
@@ -89,12 +90,19 @@ scp -r J_tower_scripts cage1-camera1@128.252.76.131:~/Desktop
 scp -r J_tower_scripts cage1-camera2@128.252.76.136:~/Desktop
 
 scp -r J_tower_scripts cage2-ladder@128.252.128.98:~/Desktop
-scp -r J_tower_scripts cage2-camera1@128.252.76.106:~/Desktop
+scp -r J_tower_scripts cage2-camera1@128.252.76.202:~/Desktop
 scp -r J_tower_scripts cage2-camera2@128.252.76.204:~/Desktop
 
 scp -r J_tower_scripts cage3-ladder@128.252.76.28:~/Desktop
 scp -r J_tower_scripts cage3-camera1@128.252.128.63:~/Desktop
 scp -r J_tower_scripts cage3-camera2@128.252.76.16:~/Desktop
+
+scp -r J_tower_scripts cage4-ladder@128.252.128.226:~/Desktop
+scp -r J_tower_scripts cage4-camera1@128.252.76.62:~/Desktop
+scp -r J_tower_scripts cage4-camera2@128.252.128.198:~/Desktop
+
+
+
 
 cage_name=RCC00020
 mkdir ${cage_name}

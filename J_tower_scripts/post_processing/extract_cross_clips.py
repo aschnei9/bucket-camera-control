@@ -8,7 +8,7 @@ from post_pro_utils import *
 
 def cut_cross_clips(cut_dicts, camera, animal, rungTouch_obj_start):
     global root
-    out_path = f'{root}/cross_clips/{rungTouch_obj_start}/{camera}'
+    out_path = f'{root}/{animal}/cross_clips/{rungTouch_obj_start}/{camera}'
     print(f"Outputting into {out_path}")
     os.makedirs(out_path, exist_ok=True)
     vids_with_cross = []

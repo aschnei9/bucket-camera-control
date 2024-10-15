@@ -50,7 +50,7 @@ done
 
 ## to stream video remotely
 sudo bash -c 'echo 1 > /sys/module/imx296/parameters/trigger_mode'
-libcamera-vid --awbgains 1,1.5 -o focus.h264 -t 1000; scp focus.h264 jimmy.zhong@marvin.wustl.edu:/media/bs001r/watchtower_tmp/RCC00015
+libcamera-vid --awbgains 1,1.5 -o focus.h264 -t 1000; scp focus.h264 jimmy.zhong@marvin.wustl.edu:/media/bs001r/watchtower_tmp/J_tower_test
 
 ## to count frames in a video
 for f in camera1_videos/*; do
@@ -64,7 +64,7 @@ ssh cage1-camera1@128.252.76.131
 ssh cage1-camera2@128.252.76.136
 
 cage2:
-ssh cage2-ladder@128.252.128.98
+ssh cage2-ladder@128.252.76.72
 ssh cage2-camera1@128.252.76.202
 ssh cage2-camera2@128.252.76.204
 
@@ -89,7 +89,7 @@ scp -r J_tower_scripts cage1-ladder@128.252.128.145:~/Desktop
 scp -r J_tower_scripts cage1-camera1@128.252.76.131:~/Desktop
 scp -r J_tower_scripts cage1-camera2@128.252.76.136:~/Desktop
 
-scp -r J_tower_scripts cage2-ladder@128.252.128.98:~/Desktop
+scp -r J_tower_scripts cage2-ladder@128.252.76.72:~/Desktop
 scp -r J_tower_scripts cage2-camera1@128.252.76.202:~/Desktop
 scp -r J_tower_scripts cage2-camera2@128.252.76.204:~/Desktop
 

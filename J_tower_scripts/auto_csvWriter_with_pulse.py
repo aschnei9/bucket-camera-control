@@ -18,7 +18,7 @@ try:
     if len(sys.argv) < 2:
         raise ValueError("Please provide animal_name.")
     animal_name = sys.argv[1].strip()
-    upload_root = f"/media/bs006r/{animal_name}"
+    upload_root = f"/media/bs005r/{animal_name}"
     log_file = f"log_{animal_name}_{get_str_now()}.txt"
     print(f"I will upload my csv to {upload_root}")
 except ValueError as e:
@@ -57,7 +57,7 @@ def record_digital(out_file, sampling_duration = 1800): # seconds, 30 minutes
             elif cur_row[0] > deadline:
                 too_slow += 1
                 cur_row[3] = -1
-                cur_row[4] = -1
+                cur_row[4] = -1 
             else:
                 cur_row[3] = i2c_bus.read_word_data(0x5A, 0x00)
                 cur_row[4] = i2c_bus.read_word_data(0x5B, 0x00)

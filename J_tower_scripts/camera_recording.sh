@@ -74,7 +74,7 @@ if [ -z "$1" ]; then
     exit 1
 else
     animal_name="$1"
-    upload_root="/media/bs006r/${animal_name}"
+    upload_root="/media/bs005r/${animal_name}"
     ts_upload="${upload_root}/${camera}_video_timestamps"
     vid_upload="${upload_root}/${camera}_videos"
     csv_f=${animal_name}-${camera}*${csv_suffix}

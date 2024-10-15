@@ -10,11 +10,11 @@ from post_pro_utils import *
 from gen_cross_objs import *
 from extract_cross_clips import *
 
-start_time = datetime.strptime("2024-10-02_13-00-00", "%Y-%m-%d_%H-%M-%S")
-end_time = datetime.strptime("2024-10-10_19-00-00", "%Y-%m-%d_%H-%M-%S")
+start_time = datetime.strptime("2024-10-10_23-00-00", "%Y-%m-%d_%H-%M-%S")
+end_time = datetime.strptime("2024-10-11_21-00-00", "%Y-%m-%d_%H-%M-%S")
 
-file_base = "/media/bs006r"
-for animal in ["RCC00023", "RCC00024"]:
+file_base = "/media/bs006r" # "/media/bs006r"
+for animal in ["JMN00001", "JMN00002", "RCC00023", "RCC00024"]:
     print(animal)
     digi_files = glob.glob(f"{file_base}/{animal}/touch_digital/*.csv")
     digi_files.sort()

@@ -10,11 +10,19 @@ from post_pro_utils import *
 from gen_cross_objs import *
 from extract_cross_clips import *
 
-start_time = datetime.strptime("2024-10-10_23-00-00", "%Y-%m-%d_%H-%M-%S")
-end_time = datetime.strptime("2024-10-11_21-00-00", "%Y-%m-%d_%H-%M-%S")
+import os
+NCPU = '1'
+os.environ['OPENBLAS_NUM_THREADS'] = NCPU
+os.environ['NUM_WORKERS'] = NCPU
+os.environ['MKL_NUM_THREADS'] = NCPU
+os.environ['NUMEXPR_NUM_THREADS'] = NCPU
+os.environ['OMP_NUM_THREADS'] = NCPU
 
-file_base = "/media/bs006r" # "/media/bs006r"
-for animal in ["JMN00001", "JMN00002", "RCC00023", "RCC00024"]:
+start_time = datetime.strptime("2024-10-18_12-13-00", "%Y-%m-%d_%H-%M-%S")
+end_time = datetime.strptime("2024-10-18_12-44-00", "%Y-%m-%d_%H-%M-%S")
+
+file_base = "/media/bs005r" # "/media/bs006r"
+for animal in ["JMN00002"]: # ["JMN00001", "JMN00002", "RCC00023", "RCC00024"]:
     print(animal)
     digi_files = glob.glob(f"{file_base}/{animal}/touch_digital/*.csv")
     digi_files.sort()

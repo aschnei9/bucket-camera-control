@@ -7,6 +7,13 @@ from gen_cross_objs import *
 from extract_cross_clips import *
 import pickle
 
+NCPU = '1'
+os.environ['OPENBLAS_NUM_THREADS'] = NCPU
+os.environ['NUM_WORKERS'] = NCPU
+os.environ['MKL_NUM_THREADS'] = NCPU
+os.environ['NUMEXPR_NUM_THREADS'] = NCPU
+os.environ['OMP_NUM_THREADS'] = NCPU
+
 base = "/media/bs005r"
 cage1_animal = "JMN00002"
 cage2_animal = "RCC00024"
@@ -91,7 +98,7 @@ sleep_seconds = sleep_mins * 60
 while True:
     start_time = time.time()
     msg = f"At {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(start_time))}, in the past {sleep_mins} mins, I have:\n"
-    main()
+    main() # doing all the work!!!
     elapsed_time = time.time() - start_time
     time_to_sleep = max(0, sleep_seconds - elapsed_time)
     print(msg)

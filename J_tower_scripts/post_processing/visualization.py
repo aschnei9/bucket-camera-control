@@ -1,4 +1,11 @@
 # conda activate /hlabhome/chopra.r/.conda/envs/chopravi/
+# export OMP_NUM_THREADS=4
+# echo $OMP_NUM_THREADS
+# export OPENBLAS_NUM_THREADS=4
+# export NUM_WORKERS=1
+# export MKL_NUM_THREADS=4
+# export NUMEXPR_NUM_THREADS=4
+
 import numpy as np
 import gc
 import os

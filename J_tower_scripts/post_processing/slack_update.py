@@ -5,7 +5,6 @@ import time
 from post_pro_utils import *
 from gen_cross_objs import *
 from extract_cross_clips import *
-import pickle
 
 NCPU = '1'
 os.environ['OPENBLAS_NUM_THREADS'] = NCPU
@@ -14,13 +13,13 @@ os.environ['MKL_NUM_THREADS'] = NCPU
 os.environ['NUMEXPR_NUM_THREADS'] = NCPU
 os.environ['OMP_NUM_THREADS'] = NCPU
 
-base = "/media/bs005r"
+base = "/media/bs006r"
 cage1_animal = "JMN00002"
 cage2_animal = "RCC00024"
 cage3_animal = "RCC00023"
 cage4_animal = "JMN00001"
 
-animals = [cage1_animal, cage2_animal, cage3_animal, cage4_animal]
+animals = [cage2_animal, cage3_animal] # , cage1_animal, cage4_animal
 
 device_dict = {
     f'{cage1_animal}-ladder' : 'cage1-ladder@128.252.128.145', # cage1
@@ -78,12 +77,15 @@ def main():
                 msg += f"{last_digital_f}, light activated for {light_on} seconds\n"
                 for camera, side in zip(['camera1', 'camera2'], ['videos_0x5A', 'videos_0x5B']):
                     video_status = cross_obj[f"{side}_status"]
-                    s = side.replace("videos_", "")
-                    if video_status != "good":
-                        msg += f"\n \t video on {s} is not good, status: {video_status} \n"
                     if not video_status:
                         device = f"{animal}-{camera}"
-                        msg += f"\n \t ERORR!!!!!! video on {s} is down, check: \n ssh {device_dict[device]}\n"
+                        msg += f"\n \t ERORR!!!!!! {side} is down, check: \n ssh {device_dict[device]}\n"
+                    else:
+                        if video_status == "good":
+                            exp_frame, real_frame = cross_obj[f"{side}_expected_frames"], cross_obj[f"{side}_record_frames"]
+                            msg += f"For {side}, I expect {exp_frame}, got {real_frame}, missing {exp_frame - real_frame} frames\n"
+                        else:
+                            msg += f"\n \t {side} is not good, status: {video_status} \n"
                 msg += f"\t {len(valid_crosses)} crosses, lasted {[c['cross_duration'] for c in valid_crosses]} seconds\n"
                 for device in ["touch_0x5A", "touch_0x5B", "beam_state"]:
                     msg += f"\t {device} active for {cross_obj[f'{device}_activate_seconds']} seconds \n"

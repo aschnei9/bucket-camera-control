@@ -35,13 +35,14 @@ wait_or_upload() {
         return 0 # don't do anything, wait
     fi
     for csv_file in $old_csv; do
-        if grep -q "$csv_file" $failed_upload; then
-            continue  # Skip to the next iteration of the for loop
+        if grep -q "$csv_file" $issued_upload; then
+            continue # tried uploaded before, don't do that again
         fi
         vid_file=$(echo $csv_file | sed "s/$csv_suffix$/.h264/") # that extra $ matches the end of the file
         # use && to ensure only remove when it was succesfully uploaded
         echo "uploading $csv_file and $vid_file"
         scp $csv_file ${remote}:${ts_upload}
+        echo $csv_file >> $issued_upload
         if [ $? -eq 0 ]; then
             rm -f $csv_file
         else
@@ -69,12 +70,18 @@ restart_recording() {
     sleep $sleep_time
 }
 
+exp_usage="./Deskop/J_tower_scripts/camera_recording.sh /media/bs006r RCC00027"
+
 if [ -z "$1" ]; then
+    echo "Error: please tell me to save my videos. E.g. /media/bs006r"
+    exit 1
+elif [ -z "$2" ]; then
     echo "Error: please tell me which animal are you recording. E.g. RCC00021"
     exit 1
 else
-    animal_name="$1"
-    upload_root="/media/bs005r/${animal_name}"
+    upload_loc="$1"
+    animal_name="$2"
+    upload_root="${upload_loc}/${animal_name}"
     ts_upload="${upload_root}/${camera}_video_timestamps"
     vid_upload="${upload_root}/${camera}_videos"
     csv_f=${animal_name}-${camera}*${csv_suffix}
@@ -95,7 +102,9 @@ fi
 # Set up a trap to catch the SIGINT (Ctrl+C) signal
 trap ctrl_c_exit SIGINT
 failed_upload="failed_upload_$(date '+%Y-%m-%d_%H-%M-%S').txt"
+issued_upload="issued_upload_$(date '+%Y-%m-%d_%H-%M-%S').txt"
 echo "failed:" > $failed_upload
+echo "issued:" > $issued_upload
 start_recording
 
 while true; do

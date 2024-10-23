@@ -1,6 +1,6 @@
 import glob
 import csv
-import os
+from collections import deque
 from datetime import datetime, timedelta
 import numpy as np
 
@@ -318,10 +318,40 @@ def align_to_videos(ra, timestamps_files_times, camera):
                 ra[s_idx][f'frame_timestamp_{camera}'] = f_dicts[cur_f]["f_ts"]
     return sync_missing, "good", ra
 
-
-# for i in range(len(sc_sync) - 1):
-#             if sc_sync[i][1] != sm_error_code and sc_sync[i+1][1] != sm_error_code:
-                # getting sample range for rung samples: like array([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
-                # sample_range = np.arange(sc_sync[i][0], sc_sync[i+1][0] + 1).astype("int")
-                # cam_frame_range = np.linspace(sc_sync[i][1], sc_sync[i+1][1], len(sample_range))
-                # rungTouch_arr[f'frame_{camera}'][sample_range] = cam_frame_range
+def get_frame_completion(video_timestamp_files, fps):
+    assert len(video_timestamp_files) > 1, "Error: The list: video_timestamp_files must contain at least two files."
+    try:
+        # Open the first timestamp file and read the first row
+        with open(video_timestamp_files[0], mode='r') as f:
+            reader = csv.reader(f)
+            col_names = next(reader)  # Read column names
+            first_row = next(reader)  # Read the first row of data
+        start_ts, sync_status, start_frame_count, frame_sync_pulse_delay = first_row
+        # Open the last timestamp file and read the last row
+        with open(video_timestamp_files[-1], mode='r') as file:
+            reader = csv.reader(file)
+            last_row = deque(reader, maxlen=1)[0]  # Get the last row
+        end_ts, sync_status, end_frame_count, frame_sync_pulse_delay = last_row
+    except FileNotFoundError as e:
+        print(f"Error: File not found - {e}")
+        return None
+    except IOError as e:
+        print(f"Error: I/O error occurred - {e}")
+        return None
+    except Exception as e:
+        print(f"An unexpected error occurred: {e}")
+        return None
+    # Convert timestamps and frame counts
+    try:
+        start_ts = float(start_ts)
+        end_ts = float(end_ts)
+        start_frame_count = int(start_frame_count)
+        end_frame_count = int(end_frame_count)
+    except ValueError:
+        print(f"Error: the first and/or last row the video timestamp is not expected, they are")
+        print(first_row)
+        print(last_row)
+        return None
+    frames_taken = end_frame_count - start_frame_count
+    frames_expected = round((end_ts - start_ts) * fps)
+    return frames_expected, frames_taken

@@ -17,8 +17,9 @@ start_pin = 20
 try:
     if len(sys.argv) < 2:
         raise ValueError("Please provide animal_name.")
-    animal_name = sys.argv[1].strip()
-    upload_root = f"/media/bs005r/{animal_name}"
+    upload_loc = sys.argv[1].strip()
+    animal_name = sys.argv[2].strip()
+    upload_root = f"{upload_loc}/{animal_name}"
     log_file = f"log_{animal_name}_{get_str_now()}.txt"
     print(f"I will upload my csv to {upload_root}")
 except ValueError as e:

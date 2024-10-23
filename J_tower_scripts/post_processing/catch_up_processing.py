@@ -18,11 +18,11 @@ os.environ['MKL_NUM_THREADS'] = NCPU
 os.environ['NUMEXPR_NUM_THREADS'] = NCPU
 os.environ['OMP_NUM_THREADS'] = NCPU
 
-start_time = datetime.strptime("2024-10-18_12-13-00", "%Y-%m-%d_%H-%M-%S")
-end_time = datetime.strptime("2024-10-18_12-44-00", "%Y-%m-%d_%H-%M-%S")
+start_time = datetime.strptime("2024-10-25_03-30-00", "%Y-%m-%d_%H-%M-%S")
+end_time = datetime.strptime("2024-10-27_12-00-00", "%Y-%m-%d_%H-%M-%S")
 
-file_base = "/media/bs005r" # "/media/bs006r"
-for animal in ["JMN00002"]: # ["JMN00001", "JMN00002", "RCC00023", "RCC00024"]:
+file_base = "/media/bs006r" # "/media/bs006r"
+for animal in ["RCC00023", "RCC00024"]: # ["JMN00001", "JMN00002", "RCC00023", "RCC00024"]:
     print(animal)
     digi_files = glob.glob(f"{file_base}/{animal}/touch_digital/*.csv")
     digi_files.sort()

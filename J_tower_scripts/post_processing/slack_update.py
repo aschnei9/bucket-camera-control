@@ -5,7 +5,6 @@ import time
 from post_pro_utils import *
 from gen_cross_objs import *
 from extract_cross_clips import *
-import pickle
 
 NCPU = '1'
 os.environ['OPENBLAS_NUM_THREADS'] = NCPU
@@ -14,27 +13,27 @@ os.environ['MKL_NUM_THREADS'] = NCPU
 os.environ['NUMEXPR_NUM_THREADS'] = NCPU
 os.environ['OMP_NUM_THREADS'] = NCPU
 
-base = "/media/bs005r"
-cage1_animal = "JMN00002"
+base = "/media/bs006r"
+cage1_animal = "RCC00027"
 cage2_animal = "RCC00024"
 cage3_animal = "RCC00023"
-cage4_animal = "JMN00001"
+cage4_animal = "RCC00028"
 
-animals = [cage1_animal, cage2_animal, cage3_animal, cage4_animal]
+animals = [cage2_animal, cage3_animal] # , cage1_animal, cage4_animal
 
 device_dict = {
-    f'{cage1_animal}-ladder' : 'cage1-ladder@128.252.128.145', # cage1
-    f'{cage1_animal}-camera1' : 'cage1-camera1@128.252.76.131',
-    f'{cage1_animal}-camera2' : 'cage1-camera2@128.252.76.136',
-    f'{cage2_animal}-ladder' : 'cage2-ladder@128.252.76.72', # cage2
-    f'{cage2_animal}-camera1' : 'cage2-camera1@128.252.76.202',
-    f'{cage2_animal}-camera2' : 'cage2-camera2@128.252.76.204',
-    f'{cage3_animal}-ladder' : 'cage3-ladder@128.252.76.28', # cage3
-    f'{cage3_animal}-camera1' : 'cage3-camera1@128.252.128.63',
-    f'{cage3_animal}-camera2' : 'cage3-camera2@128.252.76.16',
-    f'{cage4_animal}-ladder' : 'cage4-ladder@128.252.128.226', # cage4
-    f'{cage4_animal}-camera1' : 'cage4-camera1@128.252.76.62',
-    f'{cage4_animal}-camera2' : 'cage4-camera2@128.252.128.198'
+    f'{cage1_animal}-ladder' : 'cage1-ladder@10.225.179.164', # cage1
+    f'{cage1_animal}-camera1' : 'cage1-camera1@10.225.179.66',
+    f'{cage1_animal}-camera2' : 'cage1-camera2@10.225.179.169',
+    f'{cage2_animal}-ladder' : 'cage2-ladder@10.225.179.132', # cage2
+    f'{cage2_animal}-camera1' : 'cage2-camera1@10.225.179.133',
+    f'{cage2_animal}-camera2' : 'cage2-camera2@10.225.179.65',
+    f'{cage3_animal}-ladder' : 'cage3-ladder@10.225.179.135', # cage3
+    f'{cage3_animal}-camera1' : 'cage3-camera1@10.225.179.193',
+    f'{cage3_animal}-camera2' : 'cage3-camera2@10.225.179.69',
+    f'{cage4_animal}-ladder' : 'cage4-ladder@10.225.179.84', # cage4
+    f'{cage4_animal}-camera1' : 'cage4-camera1@10.225.179.154',
+    f'{cage4_animal}-camera2' : 'cage4-camera2@10.225.179.84'
 }
 
 def get_recent_files(folder_path):
@@ -78,12 +77,15 @@ def main():
                 msg += f"{last_digital_f}, light activated for {light_on} seconds\n"
                 for camera, side in zip(['camera1', 'camera2'], ['videos_0x5A', 'videos_0x5B']):
                     video_status = cross_obj[f"{side}_status"]
-                    s = side.replace("videos_", "")
-                    if video_status != "good":
-                        msg += f"\n \t video on {s} is not good, status: {video_status} \n"
                     if not video_status:
                         device = f"{animal}-{camera}"
-                        msg += f"\n \t ERORR!!!!!! video on {s} is down, check: \n ssh {device_dict[device]}\n"
+                        msg += f"\n \t ERORR!!!!!! {side} is down, check: \n ssh {device_dict[device]}\n"
+                    else:
+                        if video_status == "good":
+                            exp_frame, real_frame = cross_obj[f"{side}_expected_frames"], cross_obj[f"{side}_record_frames"]
+                            msg += f"For {side}, I expect {exp_frame}, got {real_frame}, missing {exp_frame - real_frame} frames\n"
+                        else:
+                            msg += f"\n \t {side} is not good, status: {video_status} \n"
                 msg += f"\t {len(valid_crosses)} crosses, lasted {[c['cross_duration'] for c in valid_crosses]} seconds\n"
                 for device in ["touch_0x5A", "touch_0x5B", "beam_state"]:
                     msg += f"\t {device} active for {cross_obj[f'{device}_activate_seconds']} seconds \n"

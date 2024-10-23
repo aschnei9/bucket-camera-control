@@ -302,6 +302,7 @@ def generate_cross_obj(rungTouch_file, file_base, animal):
             save_obj[side] = [x[0] for x in timestamps_files_times] # save only the filename
             if align_status == "good":
                 frame_range = get_frame_file_range(save_obj[side])
+                save_obj[f"{side}_expected_frames"], save_obj[f"{side}_record_frames"] = get_frame_completion(save_obj[side], fps)
                 for cross_dict in valid_cross_dicts:
                     cross_dict['rungTouch_obj_start'] = start_str
                     cross_dict = fill_video_attribute(camera, frame_range, cross_dict, rungTouch_arr)

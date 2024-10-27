@@ -50,6 +50,7 @@ done
 
 ## to stream video remotely
 sudo bash -c 'echo 1 > /sys/module/imx296/parameters/trigger_mode'
+
 libcamera-vid --awbgains 1,1.5 -o focus.h264 -t 1000; scp focus.h264 jimmy.zhong@marvin.wustl.edu:/media/bs001r/watchtower_tmp/J_tower_test
 
 ## to count frames in a video

@@ -15,8 +15,8 @@ sync_pin = 19
 start_pin = 20
 
 try:
-    if len(sys.argv) < 2:
-        raise ValueError("Please provide animal_name.")
+    if len(sys.argv) < 3:
+        raise ValueError("Please provide upload_location and animal_name.")
     upload_loc = sys.argv[1].strip()
     animal_name = sys.argv[2].strip()
     upload_root = f"{upload_loc}/{animal_name}"

@@ -70,7 +70,12 @@ restart_recording() {
     sleep $sleep_time
 }
 
+exp_usage="./Deskop/J_tower_scripts/camera_recording.sh /media/bs006r RCC00027"
+
 if [ -z "$1" ]; then
+    echo "Error: please tell me to save my videos. E.g. /media/bs006r"
+    exit 1
+elif [ -z "$2" ]; then
     echo "Error: please tell me which animal are you recording. E.g. RCC00021"
     exit 1
 else

@@ -6,7 +6,7 @@ import glob
 import pickle
 from post_pro_utils import *
 
-def cut_cross_clips(cut_dicts, camera, animal, rungTouch_obj_start):
+def cut_cross_clips(cut_dicts, camera, animal, rungTouch_obj_start, not_overwrite = True):
     global root
     out_path = f'{root}/{animal}/cross_clips/{rungTouch_obj_start}/{camera}'
     print(f"Outputting into {out_path}")
@@ -47,15 +47,18 @@ def cut_cross_clips(cut_dicts, camera, animal, rungTouch_obj_start):
                 if len(cut_dict['cross_frames']) == cut_dict['expected_frames']: # write frames to free up memory
                     short_fname = f'{animal}_{camera}_startAt{rungTouch_obj_start}_sample{cross[0]}-{cross[1]}.mp4'
                     fname = f'{out_path}/{short_fname}'
-                    frame0 = cut_dict['cross_frames'][0]
-                    out_v = cv2.VideoWriter(fname, cv2.VideoWriter_fourcc(*'mp4v'), fps,
-                                            (frame0.shape[1], frame0.shape[0]))
-                    for frame in cut_dict['cross_frames']:
-                        out_v.write(frame)
-                    out_v.release()
-                    videos_written.append(fname)
-                    if len(videos_written) % 3 == 1:
-                        print(f"written {len(videos_written)}th video: {short_fname} at frame {frame_num}")
+                    if os.path.exists(fname) and not_overwrite:
+                        print(f"Video file {fname} exist, don't write")
+                    else:
+                        frame0 = cut_dict['cross_frames'][0]
+                        out_v = cv2.VideoWriter(fname, cv2.VideoWriter_fourcc(*'mp4v'), fps,
+                                                (frame0.shape[1], frame0.shape[0]))
+                        for frame in cut_dict['cross_frames']:
+                            out_v.write(frame)
+                        out_v.release()
+                        videos_written.append(fname)
+                        if len(videos_written) % 3 == 1:
+                            print(f"written {len(videos_written)}th video: {short_fname} at frame {frame_num}")
                     to_delete = cross
                     cut_dict['cross_frames'] = []
                     # del cut_dict['cross_frames']

@@ -1,4 +1,4 @@
-# conda activate hlab
+# conda activate /hlabhome/chopra.r/.conda/envs/chopravi/
 import requests
 import os
 import time
@@ -75,7 +75,7 @@ def main():
                 valid_crosses = cross_obj['valid_crosses']
                 light_on = cross_obj['light_state_activate_seconds']
                 msg += f"{last_digital_f}, light activated for {light_on} seconds\n"
-                for camera, side in zip(['camera1', 'camera2'], ['videos_0x5A', 'videos_0x5B']):
+                for camera, side in zip(['camera1', 'camera2'], ['videos_0x5B', 'videos_0x5A']):
                     video_status = cross_obj[f"{side}_status"]
                     if not video_status:
                         device = f"{animal}-{camera}"

@@ -105,8 +105,15 @@ def simple_get_valid_cross(rungTouch_arr, save_obj):
 def remove_beam_broken_glitch(intervals, threshold = 100): # beam need to be broken for at least 0.1 seconds
     return [x for x in intervals if x[1] - x[0] > threshold]
 
+def touch_during_sample(sample, flat_touches):
+    for touch in flat_touches:
+        if touch[0] < sample and touch[1] > sample:
+            return touch
+    return False
+
 def get_valid_crosses_range(rungTouch_arr, save_obj):
     all_touches = save_obj['touch_interval_0x5A'] + save_obj['touch_interval_0x5B']
+    flat_touches = flatten(all_touches)
     # get the range for all time of left, middle, right beam broken
     l_beam, m_beam, r_beam = [overlap_merging(remove_beam_broken_glitch(find_ranges(rungTouch_arr[x])), grace_value = 1000) for x in ['beam_left', 'beam_middle', 'beam_right']]
     valid_crosses = []
@@ -182,8 +189,15 @@ def get_valid_crosses_range(rungTouch_arr, save_obj):
             else:
                 ce = onLadder_during_post_beam[0][1]
             if ce > side_beam_post[1]:
-                err_msg += "warning3_TouchEndsAfterBeam_" # mouse some times scretch their hind limb
-                ce = side_beam_post[1]
+                # handle the case where the mouse poke its head forward and back on the beam break
+                while touch_during_sample(ce, flat_touches):
+                    touch_during_ce = touch_during_sample(ce, flat_touches)
+                    if touch_during_ce[1] - touch_during_ce[0] < 30 * rung_sampling_Hz:
+                        print(f"delaying end at {touch_during_ce}")
+                        ce = touch_during_ce[1]
+                if ce > side_beam_post[1]:
+                    err_msg += "warning3_TouchEndsAfterBeam_" # mouse some times scretch their hind limb
+                    ce = side_beam_post[1]
         else:
             err_msg += "warning4_NoTouchDuringPostBeam_" # mouse often jump from 5,6 rung and directly land on the other side
             ce = side_beam_post[1]
@@ -319,6 +333,6 @@ def generate_cross_obj(rungTouch_file, file_base, animal):
 # file_base = "/media/bs001r/watchtower_tmp"
 # rungTouch_file= f"{file_base}/{animal}/touch_digital/{animal}-ladder_startAt_2024-09-11_20-27-04_digital.csv"
 
-animal = "RCC00022"
-file_base = "/media/bs006r"
-rungTouch_file = f'{file_base}/{animal}/touch_digital/{animal}-ladder_startAt_2024-09-18_03-09-29_digital.csv'
+# animal = "RCC00022"
+# file_base = "/media/bs006r"
+# rungTouch_file = f'{file_base}/{animal}/touch_digital/{animal}-ladder_startAt_2024-09-18_03-09-29_digital.csv'

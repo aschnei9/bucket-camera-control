@@ -12,7 +12,6 @@ file_duration = 300 # 5 mins
 frame_rate = 60  # fps
 frame_ts_queue = []
 last_frame_ts = None  # Last frame timestamp for checking dropped frames
-dropped_frame_threshold = 1.5 * (1 / frame_rate)  # Allow some margin (1.5x the expected time)
 frame_count = -1
 sync_pin_trig = None
 try:
@@ -74,10 +73,6 @@ class SplitFileOutput(Output):
             frame_sync_trigger_lag = -1
         self.csv_writer.writerow([frame_ts, sync_pin_status, frame_count, frame_sync_trigger_lag])
         self.vidfile.write(frame)
-
-# def record_sync(channel):
-#     global sync_pin_trig
-#     sync_pin_trig = time.time()
 
 def get_time_stamp(request):
     global frame_ts_queue

@@ -54,7 +54,7 @@ def read_csv(f_name):
     return out
 
 def find_video_timestamps(directory, target_time_str, video_length = 300,
-                          digital_length = 1800, buffer = 10):
+                          digital_length = 1800, buffer = video_length):
     time_forward, time_backward = video_length + buffer, digital_length + buffer
     target_time = datetime.strptime(target_time_str, '%Y-%m-%d_%H-%M-%S')
     start_time = target_time - timedelta(seconds=time_forward)

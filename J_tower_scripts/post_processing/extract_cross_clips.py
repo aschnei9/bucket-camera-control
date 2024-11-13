@@ -8,7 +8,7 @@ from post_pro_utils import *
 
 def cut_cross_clips(cut_dicts, camera, animal, rungTouch_obj_start, not_overwrite = True):
     global root
-    out_path = f'{root}/{animal}/cross_clips/{rungTouch_obj_start}/{camera}'
+    out_path = f'{root}/cross_clips/{rungTouch_obj_start}/{camera}'
     print(f"Outputting into {out_path}")
     os.makedirs(out_path, exist_ok=True)
     vids_with_cross = []
@@ -115,7 +115,7 @@ def extract_cross_clips(cross_dicts, camera, animal, rungTouch_obj_start):
 
 def cut_video_from_rungTouch_obj(rungTouch_obj_file, file_base, animal):
     global root
-    root = file_base
+    root = os.path.dirname(os.path.dirname(rungTouch_obj_file))
     with open(rungTouch_obj_file, 'rb') as f:
         rungTouch_obj = pickle.load(f)
     rungTouch_obj_start = rungTouch_obj['start_date_time'].strftime('%Y-%m-%d_%H-%M-%S')
@@ -127,7 +127,5 @@ def cut_video_from_rungTouch_obj(rungTouch_obj_file, file_base, animal):
     print(len(camera1_clips), len(camera2_clips))
     return camera1_clips, camera2_clips
 
-file_base = "/media/bs006r"
-animal = "RCC00023"
 # rungTouch_obj_file = glob.glob(f'{file_base}/{animal}/rungTouch_objs/rungTouch_{animal}_2024-10-06_15-36-54_To_*.pkl')[0]
 # generate_cross_obj(f"{file_base}/{animal}/touch_digital/RCC00023-ladder_startAt_2024-10-06_15-36-54_digital.csv", file_base, animal)

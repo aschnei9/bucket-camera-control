@@ -268,7 +268,8 @@ def align_to_videos(ra, timestamps_files_times, camera):
             aligned_video_sync.insert(idx, (sm_error_code, -3)) # (-33, -3) is a filter sync pulse
         print(aligned_r_sync)
         print(aligned_v_sync)
-    if min_diff > 30 or (len(rung_sync) != len(aligned_v_sync)):
+    aligned_rung_sync = rung_sync[:len(aligned_video_sync)]
+    if min_diff > 30 or (len(aligned_rung_sync) != len(aligned_v_sync)):
         print(f"The error in sync is too great: {min_diff}, giving up. Here is {camera} sync:")
         print(vid_sync)
         print("aligned vid sync")
@@ -279,7 +280,7 @@ def align_to_videos(ra, timestamps_files_times, camera):
         print(aligned_r_sync)
         return sync_missing, "sync_error_too_great", ra
     # normal, proceed to aligning
-    sync_mat = np.array([rung_sync, aligned_video_sync], dtype=object).T
+    sync_mat = np.array([aligned_rung_sync, aligned_video_sync], dtype=object).T
     sample_count_sync, pulse_length_sync = sync_mat
     for i in range(len(sample_count_sync) - 1):
         if sample_count_sync[i][1] != sm_error_code and sample_count_sync[i+1][1] != sm_error_code:

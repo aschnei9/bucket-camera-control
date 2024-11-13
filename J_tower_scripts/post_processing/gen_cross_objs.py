@@ -3,13 +3,13 @@ from datetime import datetime, timedelta
 import numpy as np
 import pandas as pd
 import pickle
-import sys
+import os
 
 root, video_path, video_ts_path, ladder_csv_prefix = None, None, None, None # needs to know which animal
 
-def initialized_variables(file_base, animal):
+def initialized_variables(rungTouch_file, animal):
     global root, video_path, video_ts_path, ladder_csv_prefix
-    root = f"{file_base}/{animal}"
+    root = os.path.dirname(os.path.dirname(rungTouch_file))
     ladder_csv_prefix = f"{root}/touch_digital/{animal}-ladder_startAt_"
 
 def find_cross_gap(touch_interval_0x5A, touch_interval_0x5B):
@@ -274,7 +274,7 @@ def fill_video_attribute(cam, videofile_start_end, c_dict, rungTouch_arr):
     return c_dict
 
 def generate_cross_obj(rungTouch_file, file_base, animal):
-    initialized_variables(file_base, animal)
+    initialized_variables(rungTouch_file, animal)
     start_time = rungTouch_file.replace(ladder_csv_prefix, "").replace(ladder_csv_postfix, "")
     print(ladder_csv_prefix)
     start_datetime = datetime.strptime(start_time, "%Y-%m-%d_%H-%M-%S")

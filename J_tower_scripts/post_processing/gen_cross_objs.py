@@ -323,7 +323,9 @@ def generate_cross_obj(rungTouch_file, file_base, animal):
             else:
                 print(f"video alignment not good, don't cut for {camera}")
     save_obj["valid_crosses"] = valid_cross_dicts
-    obj_fname = f"{root}/rungTouch_objs/rungTouch_{animal}_{start_str}_To_{end_str}.pkl"
+    obj_path=f"{root}/rungTouch_objs"
+    os.makedirs(obj_path, exist_ok=True)
+    obj_fname = f"{obj_path}/rungTouch_{animal}_{start_str}_To_{end_str}.pkl"
     with open(obj_fname, 'wb') as f:
         pickle.dump(save_obj, f)
     print(f"{obj_fname} has {len(save_obj['valid_crosses'])} crosses. Successfully written!")

@@ -20,6 +20,19 @@ def write_log(log_file, msg):
     with open(log_file, 'a') as file:
         file.write(msg)
 
+def create_dir(upload_dir):
+    try:
+        result = subprocess.run(
+            ["ssh", "jimmy.zhong@marvin.wustl.edu", f"mkdir -p {upload_dir}"], 
+            check=True  # This will raise an exception if the command fails
+        )
+    except subprocess.CalledProcessError as e:
+        print(result)
+        print(f"Failed to create upload directory {upload_dir}. Error: {e}\n")
+    except Exception as e:
+        print(result)
+        print(f"Unexpected error: {e}\n")
+
 def upload_file_helper(file, log_file, destination, remove=True):
     try:
         result = subprocess.run(

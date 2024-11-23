@@ -3,7 +3,7 @@ import time
 import RPi.GPIO as GPIO
 import csv
 import sys
-from auto_utils import validate_rungs, get_hostname, read_touch_status, get_str_now, upload_file, reset_mpr121, write_log
+from auto_utils import validate_rungs, get_hostname, read_touch_status, get_str_now, upload_file, reset_mpr121, write_log, create_dir
 
 sample_freq = 1000 # Hz
 step_time = 1/sample_freq
@@ -20,8 +20,10 @@ try:
     upload_loc = sys.argv[1].strip()
     animal_name = sys.argv[2].strip()
     upload_root = f"{upload_loc}/{animal_name}"
+    upload_loc = f"{upload_root}/touch_digital"
     log_file = f"log_{animal_name}_{get_str_now()}.txt"
-    print(f"I will upload my csv to {upload_root}")
+    create_dir(upload_loc)
+    print(f"I will upload my csv to {upload_loc}")
 except ValueError as e:
     print(f"Error: {e}")
     sys.exit(1)
@@ -118,7 +120,7 @@ try:
         out_file = f"{animal_name}-ladder_startAt_{get_str_now()}_digital.csv"
         write_log(log_file, f"writing to {out_file}, light_pin: {GPIO.input(light_pin)}, sync_pin: {GPIO.input(sync_pin)} \n")
         too_slow, nrow = record_digital(out_file)
-        upload_file(out_file, log_file, f"{upload_root}/touch_digital/.")
+        upload_file(out_file, log_file, upload_loc)
         write_log(log_file, f"Ended at {get_str_now()}, missed {too_slow} samples, wrote {nrow} lines \n")
 except KeyboardInterrupt:
     GPIO.cleanup()

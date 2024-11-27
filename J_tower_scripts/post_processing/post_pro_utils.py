@@ -269,7 +269,7 @@ def align_to_videos(ra, timestamps_files_times, camera):
         print(aligned_r_sync)
         print(aligned_v_sync)
     aligned_rung_sync = rung_sync[:len(aligned_video_sync)]
-    if min_diff > 30 or (len(aligned_rung_sync) != len(aligned_v_sync)):
+    if min_diff > 200 or (len(aligned_rung_sync) != len(aligned_v_sync)):
         print(f"The error in sync is too great: {min_diff}, giving up. Here is {camera} sync:")
         print(vid_sync)
         print("aligned vid sync")

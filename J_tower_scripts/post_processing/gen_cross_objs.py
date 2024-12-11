@@ -87,6 +87,9 @@ def simple_get_valid_cross(rungTouch_arr, save_obj):
                 cd['middle_beam_broken'].append(middle_beam_break)
         if len(cd['middle_beam_broken']) == 0:
             continue # not a real cross
+        if cd["cross_duration"] < 0.1:
+            print(f"The duration is too short: {cd['cross_duration']} problematic, skip. \n{cd}")
+            continue
         cd["touch_interval_0x5A"] = jitter_free_TI(rungTouch_arr, start, end + 1, side = "0x5A")
         cd["touch_interval_0x5B"] = jitter_free_TI(rungTouch_arr, start, end + 1, side = "0x5B")
         rungLeft_mean = get_mean(cd["touch_interval_0x5A"], cd["touch_interval_0x5B"], 0, 4)
@@ -115,7 +118,9 @@ def get_valid_crosses_range(rungTouch_arr, save_obj):
     all_touches = save_obj['touch_interval_0x5A'] + save_obj['touch_interval_0x5B']
     flat_touches = flatten(all_touches)
     # get the range for all time of left, middle, right beam broken
-    l_beam, m_beam, r_beam = [overlap_merging(remove_beam_broken_glitch(find_ranges(rungTouch_arr[x])), grace_value = 1000) for x in ['beam_left', 'beam_middle', 'beam_right']]
+    l_beam = save_obj["left_beam_broken_interval"]
+    m_beam = save_obj["middle_beam_broken_interval"]
+    r_beam = save_obj["right_beam_broken_interval"]
     valid_crosses = []
     for middle_beam_broken in m_beam:
         if valid_crosses:
@@ -130,8 +135,8 @@ def get_valid_crosses_range(rungTouch_arr, save_obj):
         r_beam_before = get_closest_before(r_beam, middle_beam_broken)
         l_beam_after = get_closest_after(l_beam, middle_beam_broken) # ends later than middle beam
         r_beam_after = get_closest_after(r_beam, middle_beam_broken)
-        if (not l_beam_after and not r_beam_after) or (not l_beam_before) and (not r_beam_before):
-            msg = f"cross spam between 2 digital files, skip. middle beam broekn at {middle_beam_broken}\n"
+        if (not l_beam_after and not r_beam_after) or (not l_beam_before and not r_beam_before):
+            msg = f"cross spam between 2 digital files, skip. middle beam broken at {middle_beam_broken}\n"
             msg += f"beam broken before: {l_beam_before}, {l_beam_before}\n"
             msg += f"beam broken after: {l_beam_after}, {l_beam_after}\n"
             print(msg)
@@ -153,7 +158,7 @@ def get_valid_crosses_range(rungTouch_arr, save_obj):
             else:
                 exit_right = (l_beam_after[0] > r_beam_after[0])
         if enter_right == "error" or exit_right == "error":
-            msg = f"this cross is weird. middle beam broekn at {middle_beam_broken}\n"
+            msg = f"this cross is weird. middle beam broken at {middle_beam_broken}\n"
             msg += f"beam broken before: {l_beam_before}, {l_beam_before}\n"
             msg += f"beam broken after: {l_beam_after}, {l_beam_after}\n"
             print(msg)
@@ -212,7 +217,7 @@ def get_valid_crosses_range(rungTouch_arr, save_obj):
             "cross_end" : ce,
             "cross_duration" : (ce - cs)/rung_sampling_Hz
         }
-        if cd["cross_duration"] < 0.2:
+        if cd["cross_duration"] < 0.1:
             print(f"The duration is too short: {cd['cross_duration']} problematic, skip. \n{cd}")
             continue
         cd["touch_interval_0x5A"] = jitter_free_TI(rungTouch_arr, cs, ce + 1, side = "0x5A")
@@ -285,9 +290,13 @@ def generate_cross_obj(rungTouch_file, file_base, animal):
     # next_peek_rungTouch_file = find_next_rungTouch_csv(rungTouch_file, end_datetime)
     start_str = start_datetime.strftime('%Y-%m-%d_%H-%M-%S')
     end_str = end_datetime.strftime('%Y-%m-%d_%H-%M-%S')
+    l_beam, m_beam, r_beam = [overlap_merging(remove_beam_broken_glitch(find_ranges(rungTouch_arr[x])), grace_value = 1000) for x in ['beam_left', 'beam_middle', 'beam_right']]
     save_obj = {
         "videos_0x5B_status" : False,
         "videos_0x5A_status" : False,
+        "left_beam_broken_interval" : l_beam,
+        "middle_beam_broken_interval" : m_beam,
+        "right_beam_broken_interval" : r_beam,
         "touch_interval_0x5A" : get_rungTouch_interval(rungTouch_arr["touch_0x5A"]),
         "touch_interval_0x5B" : get_rungTouch_interval(rungTouch_arr["touch_0x5B"]),
         "start_date_time": start_datetime,

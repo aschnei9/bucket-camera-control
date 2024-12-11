@@ -19,6 +19,7 @@ try:
         raise ValueError("Please provide upload_location and animal_name.")
     upload_loc = sys.argv[1].strip()
     animal_name = sys.argv[2].strip()
+    validating = True if (len(sys.argv) < 4 or sys.argv[3] != "skip") else False  # type "skip" to skip rung touch validation
     upload_root = f"{upload_loc}/{animal_name}"
     upload_loc = f"{upload_root}/touch_digital"
     log_file = f"log_{animal_name}_{get_str_now()}.txt"
@@ -29,9 +30,10 @@ except ValueError as e:
     sys.exit(1)
 
 reset_mpr121(0x5B)
-validate_rungs(0x5B, "B")
 reset_mpr121(0x5A)
-validate_rungs(0x5A, "A")
+if validating:
+    validate_rungs(0x5B, "B")
+    validate_rungs(0x5A, "A")
 print(f"MPR121 reset to desired settings. {read_touch_status(0x5B)}, {read_touch_status(0x5A)}")
 
 '''
@@ -62,8 +64,14 @@ def record_digital(out_file, sampling_duration = 1800): # seconds, 30 minutes
                 cur_row[3] = -1
                 cur_row[4] = -1 
             else:
-                cur_row[3] = i2c_bus.read_word_data(0x5A, 0x00)
-                cur_row[4] = i2c_bus.read_word_data(0x5B, 0x00)
+                try:
+                    cur_row[3] = i2c_bus.read_word_data(0x5A, 0x00)
+                    cur_row[4] = i2c_bus.read_word_data(0x5B, 0x00)
+                except OSError as e:
+                    print(f"I2C communication error: {e}")
+                    cur_row[3] = -1
+                    cur_row[4] = -1
+                    too_slow += 1
             cur_row[1] = GPIO.input(sync_pin)
             cur_row[2] = (GPIO.input(beam_left) << 2) | (GPIO.input(beam_middle) << 1) | (GPIO.input(beam_right))
             cur_row[5] = GPIO.input(light_pin)
@@ -87,23 +95,23 @@ except ValueError as e:
     print(f"Error: {e}")
     sys.exit(1)
 
-try:
-    # validate_beams
-    for GPIO_pin, position in zip([beam_left, beam_middle, beam_right], ["left", "middle", "right"]):
-        while True:
-            input(f"block the {position} beam. Press Enter when done")
-            if GPIO.input(GPIO_pin) == 0:
-                print(f"I didn't sense the {position} beam blocked, try again...")
-                print(f"3 beams I sensed are: {GPIO.input(beam_left)}, {GPIO.input(beam_middle)}, {GPIO.input(beam_right)}")
-                continue
-            else:
-                print(f"The {position} beam broken, good!!!")
-                break
-except KeyboardInterrupt:
-    GPIO.cleanup()
-    print("GPIO cleanup done.")
-    exit(1)
-print("Beam validation completed successfully.")
+if validating:
+    try: # validate_beams
+        for GPIO_pin, position in zip([beam_left, beam_middle, beam_right], ["left", "middle", "right"]):
+            while True:
+                input(f"block the {position} beam. Press Enter when done")
+                if GPIO.input(GPIO_pin) == 0:
+                    print(f"I didn't sense the {position} beam blocked, try again...")
+                    print(f"3 beams I sensed are: {GPIO.input(beam_left)}, {GPIO.input(beam_middle)}, {GPIO.input(beam_right)}")
+                    continue
+                else:
+                    print(f"The {position} beam broken, good!!!")
+                    break
+    except KeyboardInterrupt:
+        GPIO.cleanup()
+        print("GPIO cleanup done.")
+        exit(1)
+    print("Beam validation completed successfully.")
 
 try:
     i2c_bus = SMBus()

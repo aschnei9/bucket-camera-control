@@ -31,9 +31,9 @@ device_dict = {
     f'{cage3_animal}-ladder' : 'cage3-ladder@10.225.179.135', # cage3
     f'{cage3_animal}-camera1' : 'cage3-camera1@10.225.179.193',
     f'{cage3_animal}-camera2' : 'cage3-camera2@10.225.179.69',
-    f'{cage4_animal}-ladder' : 'cage4-ladder@10.225.179.84', # cage4
+    f'{cage4_animal}-ladder' : 'cage4-ladder@10.225.179.128', # cage4
     f'{cage4_animal}-camera1' : 'cage4-camera1@10.225.179.154',
-    f'{cage4_animal}-camera2' : 'cage4-camera2@10.225.179.84'
+    f'{cage4_animal}-camera2' : 'cage4-camera2@10.225.179.139'
 }
 
 def get_recent_files(folder_path):

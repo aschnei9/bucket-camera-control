@@ -335,10 +335,10 @@ def generate_cross_obj(rungTouch_file, file_base, animal):
     obj_path=f"{root}/rungTouch_objs"
     os.makedirs(obj_path, exist_ok=True)
     obj_fname = f"{obj_path}/rungTouch_{animal}_{start_str}_To_{end_str}.pkl"
-        with open(obj_fname, 'wb') as f:
-            pickle.dump(save_obj, f)
-        print(f"{obj_fname} has {len(save_obj['valid_crosses'])} crosses. Successfully written!")
-        return obj_fname, save_obj
+    with open(obj_fname, 'wb') as f:
+        pickle.dump(save_obj, f)
+    print(f"{obj_fname} has {len(save_obj['valid_crosses'])} crosses. Successfully written!")
+    return obj_fname, save_obj
 
 # animal = "RCC00020"
 # file_base = "/media/bs001r/watchtower_tmp"

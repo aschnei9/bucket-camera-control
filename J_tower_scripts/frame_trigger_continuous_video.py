@@ -58,7 +58,8 @@ class SplitFileOutput(Output):
         self.csv_writer = csv.writer(self.tsfile)
         self.csv_writer.writerow(["timestamp", "sync_pin", "frame_count", "frame_sync_pulse_delay"])
 
-    def outputframe(self, frame, keyframe=True, timestamp=None):
+    # def outputframe(self, frame, keyframe=True, timestamp=None):
+    def outputframe(self, frame, keyframe=True, timestamp=None, packet=None, audio=None): # for the newer raspberry pi software
         if keyframe and (time.time() - self.file_start_time >= self.duration):
             print(len(frame_ts_queue))
             self.vidfile.close()

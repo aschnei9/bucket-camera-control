@@ -18,8 +18,9 @@ cage1_animal = "RCC00027"
 cage2_animal = "RCC00024"
 cage3_animal = "RCC00023"
 cage4_animal = "RCC00028"
+cage5_animal = "RCC00029"
 
-animals = [cage2_animal, cage3_animal, cage1_animal, cage4_animal]
+animals = [cage5_animal, cage2_animal, cage3_animal, cage1_animal, cage4_animal]
 
 device_dict = {
     f'{cage1_animal}-ladder' : 'cage1-ladder@10.225.179.164', # cage1
@@ -33,7 +34,10 @@ device_dict = {
     f'{cage3_animal}-camera2' : 'cage3-camera2@10.225.179.69',
     f'{cage4_animal}-ladder' : 'cage4-ladder@10.225.179.128', # cage4
     f'{cage4_animal}-camera1' : 'cage4-camera1@10.225.179.154',
-    f'{cage4_animal}-camera2' : 'cage4-camera2@10.225.179.139'
+    f'{cage4_animal}-camera2' : 'cage4-camera2@10.225.179.139',
+    f'{cage5_animal}-ladder' : 'cage5-ladder@10.225.179.221', # cage5
+    f'{cage5_animal}-camera1' : 'cage5-camera1@10.225.179.126',
+    f'{cage5_animal}-camera2' : 'cage5-camera2@10.225.179.44'
 }
 
 def get_recent_files(folder_path):

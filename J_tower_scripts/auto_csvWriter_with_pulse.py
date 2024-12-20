@@ -12,6 +12,8 @@ out_csv = None
 beam_left, beam_middle, beam_right = 7, 8, 9 # facing 0x5A
 light_pin = 10
 sync_pin = 19
+if "cage5" in get_hostname():
+    sync_pin = 21 # cage5 pin 19 is broken
 start_pin = 20
 
 try:
@@ -83,7 +85,7 @@ def record_digital(out_file, sampling_duration = 1800): # seconds, 30 minutes
 
 try:
     GPIO.setmode(GPIO.BCM)
-    GPIO.setup(sync_pin, GPIO.IN, pull_up_down=GPIO.PUD_DOWN)
+    GPIO.setup(sync_pin, GPIO.IN, pull_up_down=GPIO.PUD_UP)
     GPIO.setup(light_pin, GPIO.IN)
     GPIO.setup(start_pin, GPIO.IN)
     GPIO.setup(beam_left, GPIO.IN, pull_up_down=GPIO.PUD_DOWN)

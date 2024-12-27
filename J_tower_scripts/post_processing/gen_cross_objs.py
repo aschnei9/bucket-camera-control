@@ -175,7 +175,9 @@ def get_valid_crosses_range(rungTouch_arr, save_obj):
         side_beam_pre = r_beam_before if enter_right else l_beam_before
         side_beam_post = r_beam_after if exit_right else l_beam_after
         onLadder_during_pre_beam = get_onLadder_interval_during_beamBreak(side_beam_pre, all_touches)
+        onLadder_during_pre_beam = sorted(onLadder_during_pre_beam, key=lambda x: x[0])
         onLadder_during_post_beam = get_onLadder_interval_during_beamBreak(side_beam_post, all_touches)
+        onLadder_during_post_beam = sorted(onLadder_during_post_beam, key=lambda x: x[1])
         err_msg = ''
         if onLadder_during_pre_beam:
             if "uturn" in direction:
@@ -194,13 +196,16 @@ def get_valid_crosses_range(rungTouch_arr, save_obj):
             else:
                 ce = onLadder_during_post_beam[0][1]
             if ce > side_beam_post[1]:
-                # handle the case where the mouse poke its head forward and back on the beam break
-                while touch_during_sample(ce, flat_touches):
+                # mouse sometimes scretch their hind limb
+                correction_count = 0
+                while touch_during_sample(ce, flat_touches) and correction_count < 33:
+                    correction_count += 1
                     touch_during_ce = touch_during_sample(ce, flat_touches)
                     if touch_during_ce[1] - touch_during_ce[0] < 30 * rung_sampling_Hz:
                         print(f"delaying end at {touch_during_ce}")
                         ce = touch_during_ce[1]
                 if ce > side_beam_post[1]:
+                    print("giving up correction")
                     err_msg += "warning3_TouchEndsAfterBeam_" # mouse some times scretch their hind limb
                     ce = side_beam_post[1]
         else:
@@ -344,6 +349,7 @@ def generate_cross_obj(rungTouch_file, file_base, animal):
 # file_base = "/media/bs001r/watchtower_tmp"
 # rungTouch_file= f"{file_base}/{animal}/touch_digital/{animal}-ladder_startAt_2024-09-11_20-27-04_digital.csv"
 
-# animal = "RCC00022"
-# file_base = "/media/bs006r"
-# rungTouch_file = f'{file_base}/{animal}/touch_digital/{animal}-ladder_startAt_2024-09-18_03-09-29_digital.csv'
+animal = "RCC00027"
+file_base = "/media/bs005r"
+rungTouch_file = f'{file_base}/{animal}/touch_digital/{animal}-ladder_startAt_2024-12-27_22-09-38_digital.csv'
+

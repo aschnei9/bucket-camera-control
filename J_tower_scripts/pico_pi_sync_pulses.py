@@ -55,6 +55,7 @@ while True:
     if now >= next_pulse:
         pusle_duration = random.randint(2, 10)/2
         pulse(sync_pin, pusle_duration)
+        # cage 5 (in the shaded recording room): 2000
         update_light(bright_threhold = 2000) # 40000
         next_pulse += pulse_len
     else:

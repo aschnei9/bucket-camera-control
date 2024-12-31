@@ -31,8 +31,21 @@ except ValueError as e:
     print(f"Error: {e}")
     sys.exit(1)
 
-reset_mpr121(0x5B)
-reset_mpr121(0x5A)
+ladder_error_msg = 'Did you plug in both side of the ladder? use \n "sudo i2cdetect -y 1" \n to make sure you see both 5A and 5B'
+try:
+    reset_mpr121(0x5B)
+except OSError as e:
+    print(f"ERROR !!!!!! \n Ladder 0x5B (face): {e}")
+    print(ladder_error_msg)
+    sys.exit(1)
+
+try:
+    reset_mpr121(0x5A)
+except OSError as e:
+    print(f"ERROR !!!!!! \n Ladder 0x5A (back) Input/output error: {e}")
+    print(ladder_error_msg)
+    sys.exit(1)
+
 if validating:
     validate_rungs(0x5B, "B")
     validate_rungs(0x5A, "A")

@@ -22,31 +22,15 @@ sudo i2cdetect -y 1 => make sure you see both 5A and 5B
 ## to do the same thing in Windows powershell:
 $pubkeypath = "$env:USERPROFILE\.ssh\id_rsa.pub"
 $pubkey = Get-Content $pubkeypath
+$cage_name="cage5"
+# ssh jimmy.zhong@marvin.wustl.edu "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
+ssh "${cage_name}-ladder@${cage_name}-ladder" "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
+ssh "${cage_name}-camera1@${cage_name}-camera1" "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
+ssh "${cage_name}-camera2@${cage_name}-camera2" "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
 
-ssh jimmy.zhong@marvin.wustl.edu "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
-ssh cage1-ladder@cage1-ladder "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
-ssh cage2-ladder@cage2-ladder "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
-ssh cage3-ladder@cage3-ladder "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
-ssh cage2-camera1@cage2-camera1 "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
-ssh cage1-camera2@cage1-camera2 "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
-ssh cage2-camera2@cage2-camera2 "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
-
-
-ssh cage1-camera1@128.252.76.131 "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
-ssh cage1-camera2@128.252.76.136 "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
-
-ssh cage3-camera1@128.252.128.63 "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
-ssh cage3-camera2@128.252.76.16 "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
-
-cat /sys/block/mmcblk0/device/name
-
-## creating folders in the bs001r/watchtower_tmp
-for animal in RCC00023 RCC00024 RCC00025; do
-mkdir ${animal}
-for f in cross_clips touch_digital videos video_timestamps; do
-mkdir ${animal}/$f
-done
-done
+scp -r J_tower_scripts ${cage_name}-ladder@${cage_name}-ladder:~/Desktop
+scp -r J_tower_scripts ${cage_name}-camera1@${cage_name}-camera1:~/Desktop
+scp -r J_tower_scripts ${cage_name}-camera2@${cage_name}-camera2:~/Desktop
 
 ## to stream video remotely
 sudo bash -c 'echo 1 > /sys/module/imx296/parameters/trigger_mode'
@@ -57,60 +41,6 @@ libcamera-vid --awbgains 1,1.5 -o focus.h264 -t 1000; scp focus.h264 jimmy.zhong
 for f in camera1_videos/*; do
 ffprobe -v error -count_frames -select_streams v:0 -show_entries stream=nb_read_frames -of default=nokey=1:noprint_wrappers=1 $f
 done
-
-
-cage1:
-ssh cage1-ladder@128.252.128.145
-ssh cage1-camera1@128.252.76.131
-ssh cage1-camera2@128.252.76.136
-
-cage2:
-ssh cage2-ladder@128.252.76.72
-ssh cage2-camera1@128.252.76.202
-ssh cage2-camera2@128.252.76.204
-
-cage3
-ssh cage3-ladder@128.252.76.28
-ssh cage3-camera1@128.252.128.63
-ssh cage3-camera2@128.252.76.16
-
-cage4
-cage4-ladder@128.252.128.226
-cage4-camera1@128.252.76.62
-cage4-camera2@128.252.128.198
-
-$pubkeypath = "$env:USERPROFILE\.ssh\id_rsa.pub"
-$pubkey = Get-Content $pubkeypath
-ssh cage2-camera1@128.252.76.106 "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
-ssh cage2-camera2@128.252.76.204"mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
-ssh cage4-ladder@128.252.128.226 "mkdir -p ~/.ssh; echo $pubkey >> ~/.ssh/authorized_keys; chmod 600 ~/.ssh/authorized_keys; chmod 700 ~/.ssh"
-
-
-scp -r J_tower_scripts cage1-ladder@128.252.128.145:~/Desktop
-scp -r J_tower_scripts cage1-camera1@128.252.76.131:~/Desktop
-scp -r J_tower_scripts cage1-camera2@128.252.76.136:~/Desktop
-
-scp -r J_tower_scripts cage2-ladder@128.252.76.72:~/Desktop
-scp -r J_tower_scripts cage2-camera1@128.252.76.202:~/Desktop
-scp -r J_tower_scripts cage2-camera2@128.252.76.204:~/Desktop
-
-scp -r J_tower_scripts cage3-ladder@128.252.76.28:~/Desktop
-scp -r J_tower_scripts cage3-camera1@128.252.128.63:~/Desktop
-scp -r J_tower_scripts cage3-camera2@128.252.76.16:~/Desktop
-
-scp -r J_tower_scripts cage4-ladder@128.252.128.226:~/Desktop
-scp -r J_tower_scripts cage4-camera1@128.252.76.62:~/Desktop
-scp -r J_tower_scripts cage4-camera2@128.252.128.198:~/Desktop
-
-
-
-
-cage_name=RCC00020
-mkdir ${cage_name}
-for f in cross_clips touch_digital rungTouch_objs camera1_videos camera2_videos camera1_video_timestamps camera2_video_timestamps; do
-mkdir ${cage_name}/$f
-done
-
 
 cage1-camera1@cage1-camera1: $ sudo dd if=/dev/zero of=testfile bs=1M count=300 conv=fdatasync
 300+0 records in

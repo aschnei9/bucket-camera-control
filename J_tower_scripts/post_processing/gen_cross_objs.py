@@ -68,13 +68,8 @@ def get_mean(phase_touches, antiphase_touches, s_idx, e_idx):
     return total/count
 
 def simple_get_valid_cross(rungTouch_arr, save_obj):
-    m_beam = overlap_merging(find_ranges(rungTouch_arr['beam_middle']), grace_value = 1000)
-    a = rungTouch_arr['touch_0x5A']
-    b = rungTouch_arr['touch_0x5B']
-    touched = ((a > 0) & (a < 2000)) | ((b > 0) & (b < 2000))
-    if sum(touched) == 0:
-        return []
-    crosses = range_grouping(rungTouch_arr['sample_idx'][touched], grace = 200) # 0.2s air time allowance
+    flat_touches = flatten(save_obj['touch_interval_0x5A'] + save_obj['touch_interval_0x5B'])
+    crosses = overlap_merging(flat_touches)
     valid_crosses = []
     for c in crosses:
         start, end = c
@@ -82,7 +77,7 @@ def simple_get_valid_cross(rungTouch_arr, save_obj):
             "cross_duration" : (end - start)/rung_sampling_Hz,
             "cross_start" : start,
             "cross_end" : end - 1}
-        for middle_beam_break in m_beam:
+        for middle_beam_break in save_obj["middle_beam_broken_interval"]:
             if is_intersect(c, middle_beam_break):
                 cd['middle_beam_broken'].append(middle_beam_break)
         if len(cd['middle_beam_broken']) == 0:

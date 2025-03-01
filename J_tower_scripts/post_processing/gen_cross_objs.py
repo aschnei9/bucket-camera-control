@@ -200,7 +200,7 @@ def get_valid_crosses_range(rungTouch_arr, save_obj):
                         print(f"delaying end at {touch_during_ce}")
                         ce = touch_during_ce[1]
                 if ce > side_beam_post[1]:
-                    print("giving up correction")
+                    print("giving up correction, giving warning3: TouchEndsAfterBeam")
                     err_msg += "warning3_TouchEndsAfterBeam_" # mouse some times scretch their hind limb
                     ce = side_beam_post[1]
         else:

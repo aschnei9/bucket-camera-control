@@ -13,14 +13,14 @@ os.environ['MKL_NUM_THREADS'] = NCPU
 os.environ['NUMEXPR_NUM_THREADS'] = NCPU
 os.environ['OMP_NUM_THREADS'] = NCPU
 
-base = "/media/bs006r"
+base = "/media/bs005r"
 cage1_animal = "RCC00027"
-cage2_animal = "RCC00024"
-cage3_animal = "RCC00023"
+cage2_animal = "RCC00033"
+cage3_animal = "RCC00034"
 cage4_animal = "RCC00028"
 cage5_animal = "RCC00030"
 
-animals = [cage2_animal, cage3_animal]
+animals = [cage2_animal, cage3_animal, cage1_animal, cage4_animal]
 
 device_dict = {
     f'{cage1_animal}-ladder' : 'cage1-ladder@10.225.179.164', # cage1

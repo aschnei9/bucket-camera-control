@@ -17,7 +17,7 @@ from datetime import datetime, timedelta
 import seaborn as sns
 import matplotlib.pyplot as plt
 import textwrap
-from moviepy.editor import VideoFileClip, clips_array, ImageClip
+from moviepy import *
 import argparse
 import os
 import sys
@@ -167,6 +167,7 @@ def gen_rung_graph_and_video(cd, video_buffer = 2000):
         # else:
         #     gen_graph(filled_arr, num_samples, num_rungs, tmin, cd, stero_strides = stero_strides)
         plt.savefig(f'{png_dir}/{i}')
+        plt.close()
         png_list.append(f'{png_dir}/{i}.png')
     images = [imageio.imread(png) for png in png_list]
     video_path = f'{png_dir}_crossVideo.mp4'
@@ -200,9 +201,9 @@ for cd in rungTouch_obj['valid_crosses']:
     else:
         clip1 = VideoFileClip(camera1_video_path)
         clip2 = VideoFileClip(camera2_video_path)
-        clip3 = VideoFileClip(rung_video_path).resize((1280,720))
+        clip3 = VideoFileClip(rung_video_path).resized((1280,720))
         max_duration = max(clip1.duration, clip2.duration, clip3.duration)
-        imgClip = ImageClip(rung_graph_path).set_duration(max_duration).resize((1280,720))
+        imgClip = ImageClip(rung_graph_path).with_duration(max_duration).resized((1280,720))
         final_clip = clips_array([[clip1, clip2], [clip3, imgClip]])
         final_clip.write_videofile(comb_video_path, codec="libx264")
         # Release memory!!!

@@ -1,10 +1,10 @@
 ,animal,cross_obj,cross_start,has_video,manual_category,subtypes,motor_error,notes
 0,RCC00024,2024-11-10_00-21-22,1276447,3,explore,stretch,no,
-1,RCC00024,2024-11-10_00-21-22,1281327,3,purposeful,walk,yes,
-2,RCC00024,2024-11-10_00-51-23,183128,3,purposeful,walk,no,
+1,RCC00024,2024-11-10_00-21-22,1281327,3,mix,walk,yes,mouse was carrying a food pallet to the other side using a weird walk gait
+2,RCC00024,2024-11-10_00-51-23,183128,3,purposeful,walk and stop,no,
 3,RCC00024,2024-11-10_00-51-23,231602,3,explore,stretch,no,
-4,RCC00024,2024-11-10_00-51-23,322579,3,purposeful,gallop,no,
-5,RCC00024,2024-11-10_00-51-23,330274,3,purposeful,trot,no,
+4,RCC00024,2024-11-10_00-51-23,322579,3,purposeful,trot,no,"corrected, was gallop before"
+5,RCC00024,2024-11-10_00-51-23,330274,3,purposeful,walk,no,"corrected, was trot before"
 6,RCC00024,2024-11-10_00-51-23,370487,3,explore,rearing,no,
 7,RCC00024,2024-11-10_00-51-23,404857,3,explore,rearing,no,
 8,RCC00024,2024-11-10_00-51-23,414753,3,explore,rearing,no,
@@ -15,11 +15,11 @@
 13,RCC00024,2024-11-10_00-51-23,593868,3,explore,sniff under,no,
 14,RCC00024,2024-11-10_00-51-23,622213,3,explore,sniff under,no,
 15,RCC00024,2024-11-10_00-51-23,626940,3,purposeful,walk,no,
-16,RCC00024,2024-11-10_00-51-23,708112,3,purposeful,gallop,no,
+16,RCC00024,2024-11-10_00-51-23,708112,3,purposeful,trot,no,"corrected, was gallop before"
 17,RCC00024,2024-11-10_00-51-23,710072,3,purposeful,walk,no,
-18,RCC00024,2024-11-10_00-51-23,718920,3,purposeful,gallop,no,
+18,RCC00024,2024-11-10_00-51-23,718920,3,purposeful,trot,no,"corrected, was gallop before"
 19,RCC00024,2024-11-10_00-51-23,730360,3,explore,duck under,no,
-20,RCC00024,2024-11-10_03-21-28,578631,3,purposeful,walk,no,
+20,RCC00024,2024-11-10_03-21-28,578631,3,stop,stop,no,"corrected, was walk before"
 21,RCC00024,2024-11-10_03-21-28,720168,3,purposeful,walk,no,
 22,RCC00024,2024-11-10_03-21-28,737985,3,explore,rearing,no,
 23,RCC00024,2024-11-10_03-21-28,778945,3,explore,rearing,no,
@@ -31,14 +31,14 @@
 29,RCC00024,2024-11-10_03-21-28,1321694,3,explore,stretch,no,
 30,RCC00024,2024-11-10_03-21-28,1346977,3,mix,rearing and stretch,no,
 31,RCC00024,2024-11-10_03-21-28,1652557,3,explore,stretch,no,
-32,RCC00024,2024-11-10_03-21-28,1668139,3,purposeful,trot,no,
+32,RCC00024,2024-11-10_03-21-28,1668139,3,purposeful,walk,no,"corrected, was trot before"
 33,RCC00024,2024-11-10_04-21-31,1130134,3,stop,stop,no,
 34,RCC00024,2024-11-10_04-21-31,1160297,3,purposeful,walk,no,
 35,RCC00024,2024-11-10_04-21-31,1170883,3,explore,rearing,no,
 36,RCC00024,2024-11-10_04-21-31,1177676,3,explore,rearing,no,
 37,RCC00024,2024-11-10_04-21-31,1260258,3,explore,rearing,no,
 38,RCC00024,2024-11-10_04-21-31,1500981,3,mix,walk and gallop,no,
-39,RCC00024,2024-11-10_04-21-31,1514797,3,purposeful,walk,no,
+39,RCC00024,2024-11-10_04-21-31,1514797,3,purposeful,trot,no,"corrected, was walk before"
 40,RCC00024,2024-11-10_04-21-31,1520828,3,purposeful,trot,no,
 41,RCC00024,2024-11-10_04-51-32,293364,3,explore,stretch,no,
 42,RCC00024,2024-11-10_04-51-32,309187,3,mix,walk and gallop,no,
@@ -47,8 +47,8 @@
 45,RCC00024,2024-11-10_04-51-32,336406,3,purposeful,gallop,no,
 46,RCC00024,2024-11-10_04-51-32,341428,3,explore,rearing,no,
 47,RCC00024,2024-11-10_04-51-32,393089,3,purposeful,trot,no,
-48,RCC00024,2024-11-10_04-51-32,404665,3,purposeful,gallop,yes,
-49,RCC00024,2024-11-10_04-51-32,457436,3,purposeful,walk,no,
+48,RCC00024,2024-11-10_04-51-32,404665,3,purposeful,bound and trot,yes,"corrected, was gallop before"
+49,RCC00024,2024-11-10_04-51-32,457436,3,purposeful,trot,no,"corrected, was walk before"
 50,RCC00024,2024-11-10_04-51-32,530140,3,explore,rearing,no,
 51,RCC00024,2024-11-10_04-51-32,536135,3,purposeful,walk,no,
 52,RCC00024,2024-11-10_04-51-32,547062,3,explore,sniff under,no,
@@ -66,15 +66,15 @@
 64,RCC00024,2024-11-10_04-51-32,665416,3,explore,duck under,no,
 65,RCC00024,2024-11-10_04-51-32,684882,3,explore,sniff under,no,
 66,RCC00024,2024-11-10_04-51-32,694172,3,explore,rearing,no,
-67,RCC00024,2024-11-10_04-51-32,696272,3,purposeful,walk,no,
+67,RCC00024,2024-11-10_04-51-32,696272,3,purposeful,trot,no,"corrected, was walk before"
 68,RCC00024,2024-11-10_04-51-32,701823,3,,,,video_missing
 69,RCC00024,2024-11-10_04-51-32,711962,3,purposeful,walk,no,
 70,RCC00024,2024-11-10_04-51-32,713349,3,explore,rearing,no,
 71,RCC00024,2024-11-10_04-51-32,726208,3,explore,rearing,no,
 72,RCC00024,2024-11-10_04-51-32,730703,3,explore,rearing,no,
-73,RCC00024,2024-11-10_04-51-32,736204,3,purposeful,trot,no,
+73,RCC00024,2024-11-10_04-51-32,736204,3,purposeful,walk,no,"corrected, was walk before"
 74,RCC00024,2024-11-10_04-51-32,738347,3,explore,rearing,no,
-75,RCC00024,2024-11-10_04-51-32,745910,3,purposeful,gallop,no,
+75,RCC00024,2024-11-10_04-51-32,745910,3,purposeful,trot,no,"corrected, was gallop before"
 76,RCC00024,2024-11-10_04-51-32,748456,3,explore,rearing,no,
 77,RCC00024,2024-11-10_04-51-32,751571,3,explore,sniff under,no,
 78,RCC00024,2024-11-10_04-51-32,754657,3,purposeful,walk,no,
@@ -83,19 +83,19 @@
 81,RCC00024,2024-11-10_04-51-32,924314,3,purposeful,walk,no,
 82,RCC00024,2024-11-10_04-51-32,932219,3,purposeful,trot,no,
 83,RCC00024,2024-11-10_04-51-32,934070,3,purposeful,walk,no,
-84,RCC00024,2024-11-10_04-51-32,947500,3,purposeful,gallop,no,
+84,RCC00024,2024-11-10_04-51-32,947500,3,purposeful,trot,no,"corrected, was gallop before"
 85,RCC00024,2024-11-10_04-51-32,984822,3,purposeful,walk,no,
-86,RCC00024,2024-11-10_04-51-32,986262,3,purposeful,gallop,no,
-87,RCC00024,2024-11-10_04-51-32,1013828,3,purposeful,trot,no,
+86,RCC00024,2024-11-10_04-51-32,986262,3,purposeful,trot,no,"corrected, was gallop before"
+87,RCC00024,2024-11-10_04-51-32,1013828,3,explore,stretch,no,"corrected, was trot before"
 88,RCC00024,2024-11-10_04-51-32,1015531,3,purposeful,walk,no,
 89,RCC00024,2024-11-10_04-51-32,1026505,3,mix,gallop and walk,no,
-90,RCC00024,2024-11-10_04-51-32,1047413,3,mix,gallop and walk,no,
+90,RCC00024,2024-11-10_04-51-32,1047413,3,purposeful,walk,no,
 91,RCC00024,2024-11-10_04-51-32,1048992,3,explore,rearing,no,
 92,RCC00024,2024-11-10_04-51-32,1066223,3,explore,sniff under,no,
 93,RCC00024,2024-11-10_04-51-32,1068538,3,,,,video_missing
 94,RCC00024,2024-11-10_04-51-32,1089763,3,mix,gallop and walk,no,
 95,RCC00024,2024-11-10_04-51-32,1091310,3,explore,rearing,no,
-96,RCC00024,2024-11-10_04-51-32,1094653,3,purposeful,trot,no,
+96,RCC00024,2024-11-10_04-51-32,1094653,3,purposeful,walk,no,"corrected, was trot before"
 97,RCC00024,2024-11-10_04-51-32,1096112,3,explore,rearing,no,
 98,RCC00024,2024-11-10_04-51-32,1115384,3,explore,rearing,no,
-99,RCC00024,2024-11-10_04-51-32,1127123,3,purposeful,gallop,no,
+99,RCC00024,2024-11-10_04-51-32,1127123,3,purposeful,trot,no,"corrected, was gallop before"

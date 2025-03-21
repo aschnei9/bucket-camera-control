@@ -13,16 +13,16 @@
 1859,RCC00023,2024-10-13_20-08-18,390607,purposeful,walk,Ravi,,,,,,,,1895,0.498153,944,0.311346,590
 1878,RCC00023,2024-10-13_20-08-18,1749926,purposeful,gallop,,,,,,,,,897,0.404682,363,0.356745,320
 2080,RCC00023,2024-10-13_22-38-23,1608344,purposeful,bound,slow + motor error,,,,,,,,1501,0.86942,1305,0.393071,590
-2096,RCC00023,2024-10-13_23-08-24,367357,purposeful,gallop,"front paws separate, back paws together",,,,,,,,1605,0.404361,649,0.299065,480
-2114,RCC00023,2024-10-14_00-08-27,1555077,purposeful,gallop,"front paws separate, back paws together",,,,,,,,1032,0.40407,417,0.290698,300
-8921,RCC00023,2024-10-19_01-26-40,293531,purposeful,gallop,,,,,,,,,,,,,
+2096,RCC00023,2024-10-13_23-08-24,367357,purposeful,walk,corrected: was gallop before,,,,,,,,1605,0.404361,649,0.299065,480
+2114,RCC00023,2024-10-14_00-08-27,1555077,purposeful,bound and trot,corrected: was gallop before,,,,,,,,1032,0.40407,417,0.290698,300
+8921,RCC00023,2024-10-19_01-26-40,293531,purposeful,bound and trot,corrected: was gallop before,,,,,,,,,,,,
 8938,RCC00023,2024-10-19_01-26-40,1125974,purposeful,bound,,,,,,,,,,,,,
 8948,RCC00023,2024-10-19_01-26-40,1523074,purposeful,bound,,,,,,,,,,,,,
 8955,RCC00023,2024-10-19_01-26-40,1605188,purposeful,bound,,,,,,,,,,,,,
 8957,RCC00023,2024-10-19_01-26-40,1610226,purposeful,bound,,,,,,,,,,,,,
 8971,RCC00023,2024-10-19_01-56-44,734139,purposeful,bound,,,,,,,,,,,,,
 9014,RCC00023,2024-10-19_02-26-46,1230681,stop,stop,,,,,,,,,,,,,
-9103,RCC00023,2024-10-19_04-56-58,118415,purposeful,gallop,,,,,,,,,,,,,
+9103,RCC00023,2024-10-19_04-56-58,118415,purposeful,bound and trot,corrected: was gallop before,,,,,,,,,,,,
 9110,RCC00023,2024-10-19_04-56-58,212858,purposeful,bound,,,,,,,,,,,,,
 9126,RCC00023,2024-10-19_04-56-58,1185686,purposeful,bound,,,,,,,,,,,,,
 9154,RCC00023,2024-10-19_05-27-01,332713,explore,sniff under,,,,,,,,,,,,,
@@ -35,20 +35,20 @@
 9696,RCC00023,2024-11-10_02-16-56,496127,purposeful,bound,,,,,,,,,,,,,
 9721,RCC00023,2024-11-10_03-47-00,1469013,mix,mix,,,,,,,,,,,,,
 9756,RCC00023,2024-11-10_04-17-01,1445564,purposeful,bound,,,,,,,,,,,,,
-9839,RCC00023,2024-11-10_04-47-02,1111157,purposeful,gallop,,,,,,,,,,,,,
-9921,RCC00023,2024-11-10_05-47-04,9800,purposeful,gallop,"no confident, the video is all dark (IR light went off)",,,,,,,,,,,,
+9839,RCC00023,2024-11-10_04-47-02,1111157,purposeful,trot,corrected: was gallop before,,,,,,,,,,,,
+9921,RCC00023,2024-11-10_05-47-04,9800,purposeful,walk,"no confident, the video is all dark (IR light went off)",,,,,,,,,,,,
 10199,RCC00023,2024-11-10_19-17-53,589670,purposeful,gallop,,,,,,,,,,,,,
 10250,RCC00023,2024-11-10_19-17-53,1579650,purposeful,bound,,,,,,,,,,,,,
 10576,RCC00023,2024-11-10_21-18-04,46884,purposeful,bound,,,,,,,,,,,,,
 10578,RCC00023,2024-11-10_21-18-04,66824,purposeful,bound,,,,,,,,,,,,,
 10650,RCC00023,2024-11-10_21-48-05,378621,mix,mix,,,,,,,,,,,,,
-10970,RCC00023,2024-11-10_23-48-10,1234193,purposeful,gallop,,,,,,,,,,,,,
+10970,RCC00023,2024-11-10_23-48-10,1234193,purposeful,walk,corrected: was gallop before,,,,,,,,,,,,
 10965,RCC00023,2024-11-10_23-48-10,1179890,purposeful,bound,,,,,,,,,,,,,
 3090,RCC00023,2024-10-16_01-53-43,667766,purposeful,bound,Ravi,,,,,,,,,,,,
 3869,RCC00023,2024-10-17_03-54-40,517895,purposeful,bound,Ravi,,,,,,,,,,,,
 4024,RCC00023,2024-10-17_05-54-45,938720,purposeful,bound,Ravi,,,,,,,,,,,,
 5611,RCC00023,2024-10-19_12-27-37,68542,purposeful,walk,Ravi,,,,,,,,,,,,
-4808,RCC00023,2024-10-18_05-55-40,1090279,purposeful,gallop,"front paws separate, back paws together",,,,,,,,,,,,
+4808,RCC00023,2024-10-18_05-55-40,1090279,purposeful,bound and trot,"corrected, was gallop before",,,,,,,,,,,,
 5219,RCC00023,2024-10-18_23-26-32,200824,purposeful,bound,Ravi,,,,,,,,,,,,
 5489,RCC00023,2024-10-19_05-27-01,332713,purposeful,bound,Ravi,,,,,,,,,,,,
 ,,,,,,,,,,,,,,,,,,

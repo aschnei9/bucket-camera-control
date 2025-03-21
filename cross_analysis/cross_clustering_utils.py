@@ -298,11 +298,15 @@ def get_mean(phase_touches, antiphase_touches, s_idx, e_idx):
 
 def get_num_of_rung_touch(cd):
     rungTouched = 0
-    touches = flatten(cd["touch_interval_0x5A"] + cd["touch_interval_0x5B"])
+    touches = cd["touch_interval_0x5A"] + cd["touch_interval_0x5B"]
     for i, rungTouch_list in enumerate(touches):
         if rungTouch_list:
             rungTouched += 1
     return rungTouched
+
+def get_num_of_touches(cd):
+    touches = flatten(cd["touch_interval_0x5A"] + cd["touch_interval_0x5B"])
+    return len(touches)
 
 # def intervals_overlap_more_than(intervals1, intervals2, threshold):
 #     for start1, end1 in intervals1:
@@ -355,6 +359,21 @@ def get_3rung_touch_stats(cd, thinning_factor = 10):
     touch_3rung_prop = touch_3rung_time / (end - start)
     return touch_3rung_time, touch_3rung_prop
 
+def get_nRungTouch_stats(cd, thinning_factor = 10):
+    start, end = cd["cross_start"], cd["cross_end"]
+    touchNRung = np.array([0, 0, 0, 0, 0, 0]) # 0 rung touch, 1 rung touch, ..., 4+ rung touch count
+    for i in range(start, end, thinning_factor):
+        num_rung_touch = 0
+        for touch_interval in flatten(cd['touch_interval_0x5A'] + cd['touch_interval_0x5B']):
+            if touch_interval[0] <= i and touch_interval[1] >= i:
+                num_rung_touch += 1
+        if num_rung_touch > 0:
+            idx = min(5, num_rung_touch)
+            touchNRung[idx] += 1
+    touchNRungTime = touchNRung * thinning_factor
+    touchNRungProp = touchNRungTime / (end - start)
+    return touchNRungTime, touchNRungProp
+
 def get_rungNum_touch_v2(target_interval, rungTouch_intervals, side):
     rungTouched = []
     interval_touched = []
@@ -367,7 +386,7 @@ def get_rungNum_touch_v2(target_interval, rungTouch_intervals, side):
                     break
     return rungTouched, interval_touched
 
-def uturn_spliter(uturn_cross):
+def uturn_spliter(uturn_cross, verbose = 1):
     touched = overlap_merging(flatten(uturn_cross["touch_interval_0x5A"] + uturn_cross["touch_interval_0x5B"]))
     touched = [x for x in touched if x[1]- x[0] > 0.2 * rung_sampling_Hz]
     comb_touch_A = uturn_cross["touch_interval_0x5A"]
@@ -423,15 +442,16 @@ def uturn_spliter(uturn_cross):
                 copied_cd['direction'] = "left_to_right"
         if A_touch_num > 2 and B_touch_num > 2:
             return_list.append(copied_cd)
-    if len(return_list) > 1:
+    if len(return_list) > 1 and verbose:
         print(f"splitting a uturn into {len(return_list)}")
-    if len(return_list) > 2:
+    if len(return_list) > 2 and verbose:
+        return []
         print(touched)
         for c in return_list:
             print(c)
         filled_arr, num_samples, num_rungs, tmin = gen_rungTouch_image_arr(comb_touch_A, comb_touch_B, 500)
         gen_graph(filled_arr, num_samples, num_rungs, tmin, uturn_cross, stero_strides = get_sterotypic_stride(comb_touch_A, comb_touch_B))
-    return(return_list)
+    return return_list
 
 def non_empty_list_count(list_of_list):
     return sum(1 for l in list_of_list if len(l) > 0)
@@ -500,6 +520,54 @@ def has_long_two_rung(cd, sample_gap = 10):
     else:
         return -1, -1, -1, 0
 
+from scipy.ndimage import gaussian_filter1d
+def get_rungNum_touch(target_interval, rungTouch_intervals):
+    rungTouched = []
+    for i, rungTouch_list in enumerate(rungTouch_intervals):
+        if rungTouch_list:
+            for interval in rungTouch_list:
+                if is_intersect(interval, target_interval):
+                    rungTouched.append(i)
+                    break
+    return rungTouched
+
+def get_center_of_mass(cd, start, end, verbose = False):
+    A_touched_rungNumb = get_rungNum_touch((start, end), cd["touch_interval_0x5A"])
+    B_touched_rungNumb = get_rungNum_touch((start, end), cd["touch_interval_0x5B"])
+    all_touched = A_touched_rungNumb + B_touched_rungNumb
+    if len(all_touched) > 0:
+        return statistics.mean(all_touched)
+    else:
+        if verbose:
+            msg = f'empty center of mass at {cd["cross_start"]}'
+            try:
+                print(msg + f' at {cd["start_time"]}')
+            except:
+                print(msg)
+        return -1
+
+def get_n_center_of_mass(cd, num_points = 50):
+    c_start = cd["cross_start"]
+    c_end = cd["cross_end"]
+    points = np.linspace(c_start, c_end-1, num_points)
+    points = np.ceil(points).astype(int)
+    com_list = [get_center_of_mass(cd, sample, sample + 1) for sample in points[1:-1]]
+    com_list = [round(x, 3) for x in com_list if x >= 0]
+    return com_list
+
+def get_n_speed(cd, n = 10, number_of_rungs = 10, verbose = False):
+    # n = 50, will yield 50 speeds, sample 51 center of mass
+    com_list = get_n_center_of_mass(cd, num_points = n + 3)    
+    if "right_to_left" in cd["direction"]:
+        com_list = [number_of_rungs - x for x in com_list]
+    step_duration = (cd["cross_end"] - cd["cross_start"])/n
+    raw_speed = [round(x/step_duration * 1000, 3) for x in np.diff(com_list)]
+    smoothed_speed = [abs(x) for x in gaussian_filter1d(raw_speed, sigma=1)]
+    if verbose:
+        print(f"Raw speed: {raw_speed}, Unit: # rungs per second")
+        print(f"Smoothed : {smoothed_speed}, Unit: # rungs per second")
+    return smoothed_speed
+    
 def has_long_two_rung_v2(cd, sample_gap = 10):
     cur_s = cd["cross_start"]
     cur_e = cd["cross_end"]
@@ -507,7 +575,7 @@ def has_long_two_rung_v2(cd, sample_gap = 10):
     longest_streak = 0
     ls_clean_count = 0
     current_streaks = {}
-    while cur_s + 2 * sample_gap < cur_e: # calculate center of mass for every 50ms, 20 times per second
+    while cur_s + 2 * sample_gap < cur_e:
         A_touched_rungNumb, A_interval = get_rungNum_touch_v2((cur_s, cur_s + sample_gap), cd["touch_interval_0x5A"], "A")
         B_touched_rungNumb, B_interval = get_rungNum_touch_v2((cur_s, cur_s + sample_gap), cd["touch_interval_0x5B"], "B")
         cur_touched = set(A_touched_rungNumb + B_touched_rungNumb)
@@ -590,3 +658,32 @@ def get_longest_touch(cd):
     touches = flatten(cd["touch_interval_0x5A"] + cd["touch_interval_0x5B"])
     touch_times = [x[1] - x[0] for x in touches]
     return max(touch_times)
+
+def gen_graph_less(filled_arr, num_samples, num_rungs, tmin, cd, buffer = 500):
+    fig, ax = plt.subplots(ncols=1, nrows=1, figsize = [4,4])
+    ax.set_xlim(0, num_samples)
+    ax.set_ylim(-1, 10)
+    ax.set_yticks(range(0, 10))  # Include every number from 1 to 10
+    ax.set_ylabel("Rung Number", fontsize=15)
+    ax.set_xlabel('Time (ms)', fontsize=15)
+    for i in range(num_rungs * 2):
+        if i%2:
+            ax.plot(filled_arr[i] + i//2 - 0.15, color = colors[i//2], linestyle='--', linewidth = 0.9)
+        else:
+            ax.plot(filled_arr[i] + i//2 + 0.15, color = colors[i//2], alpha = 0.6, linewidth = 0.9)
+    handles, labels = ax.get_legend_handles_labels()
+    if not handles:  # In case no lines triggered the automatic legend
+        handles = [plt.Line2D([0], [0], color='black', alpha=0.6, linewidth=0.5),
+                   plt.Line2D([0], [0], color='black', linestyle='--', linewidth=0.7)]
+        labels = ['A side', 'B side']
+    ax.legend(handles, labels, loc='center left', bbox_to_anchor=(1, 0.5), frameon=False)
+    sns.despine()
+    plt.tick_params(axis='both', which='major', labelsize=12)
+    plt.tight_layout()
+
+def inspect_cross_less(all_crosses, idx):
+    cd = all_crosses[idx]
+    touch_A = cd['touch_interval_0x5A']
+    touch_B = cd['touch_interval_0x5B']
+    filled_arr, num_samples, num_rungs, tmin = gen_rungTouch_image_arr(touch_A, touch_B, 500)
+    gen_graph_less(filled_arr, num_samples, num_rungs, tmin, cd)

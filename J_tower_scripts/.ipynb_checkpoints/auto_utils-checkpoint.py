@@ -1,0 +1,118 @@
+from datetime import datetime
+import subprocess
+import threading
+import socket
+import pytz
+import smbus2
+import time
+
+timezone = pytz.timezone('America/Chicago')
+
+def get_hostname():
+    return socket.gethostname()
+
+def get_str_now():
+    current_time = datetime.now(timezone)
+    str_time = current_time.strftime("%Y-%m-%d_%H-%M-%S")
+    return str_time
+
+def write_log(log_file, msg):
+    with open(log_file, 'a') as file:
+        file.write(msg)
+
+def create_dir(upload_dir):
+    try:
+        result = subprocess.run(
+            ["ssh", "jimmy.zhong@marvin.wustl.edu", f"mkdir -p {upload_dir}"], 
+            check=True  # This will raise an exception if the command fails
+        )
+    except subprocess.CalledProcessError as e:
+        print(result)
+        print(f"Failed to create upload directory {upload_dir}. Error: {e}\n")
+    except Exception as e:
+        print(result)
+        print(f"Unexpected error: {e}\n")
+
+def upload_file_helper(file, log_file, destination, remove=True):
+    try:
+        result = subprocess.run(
+            ["scp", file, f"jimmy.zhong@marvin.wustl.edu:{destination}"], 
+            check=True  # This will raise an exception if the command fails
+        )
+        msg = f"{file} uploaded successfully to {destination}"
+        if remove:
+            subprocess.run(["rm", file], check=True)
+            write_log(log_file, f"{msg}. Removed!!! \n")
+        else:
+            write_log(log_file, f"{msg}.\n")
+    except subprocess.CalledProcessError as e:
+        write_log(log_file, f"Failed to upload {file}. Error: {e}\n")
+    except Exception as e:
+        write_log(log_file, f"Unexpected error: {e}\n")
+
+def upload_file(file, log_file, destination, remove=True):
+    ''' Records a video and starts an upload in a separate thread while continuing recording. '''
+    upload_thread = threading.Thread(target=upload_file_helper, args=(file, log_file, destination, remove))
+    upload_thread.start()
+    upload_thread.join() # Ensure the main thread waits for the upload to complete
+
+MPR121_SOFTRESET = 0x80
+MPR121_ECR = 0x5E
+MPR121_DEBOUNCE = 0x5B
+MPR121_CONFIG1 = 0x5C
+MPR121_CONFIG2 = 0x5D
+MPR121_TOUCHTH_0 = 0x41
+MPR121_RELEASETH_0 = 0x42
+TOUCH_STATUS = 0x00
+
+def write_register(i2c_addr, address, value):
+    bus = smbus2.SMBus(1)
+    bus.write_byte_data(i2c_addr, address, value)
+
+def read_touch_status(i2c_addr):
+    bus = smbus2.SMBus(1)
+    status = bus.read_word_data(i2c_addr, TOUCH_STATUS)
+    print(f"I sense: {format(status, 'b')}")
+    return status
+
+def reset_mpr121(i2c_addr):
+    write_register(i2c_addr, MPR121_SOFTRESET, 0x63)
+    time.sleep(0.1)
+    for i in range(0x2B, 0x40):
+        write_register(i2c_addr, i, 0x00)
+    write_register(i2c_addr, MPR121_ECR, 0x00)
+    for i in range(12):
+        write_register(i2c_addr, MPR121_TOUCHTH_0 + 2 * i, 10)  # !!! our modified threshold, default is 12
+        write_register(i2c_addr, MPR121_RELEASETH_0 + 2 * i, 6)  # Default release threshold
+    # Set debounce and filter settings to default
+    write_register(i2c_addr, MPR121_DEBOUNCE, 0x11)  # Touch debounce = 1, release debounce = 1
+    write_register(i2c_addr, MPR121_CONFIG1, 0x10)   # FFI = 00, CDC = 16
+    write_register(i2c_addr, MPR121_CONFIG2, 0x20)   # CDT = 001, SFI = 00, ESI = 0
+    write_register(i2c_addr, MPR121_ECR, 0x8F)  # Enable all electrodes
+
+def check_no_touch(sensor_addr):
+    status = read_touch_status(sensor_addr)
+    if status == 0:
+        print(f"All rungs correctly shows no touch. Good!")
+        return 0
+    else:
+        print(f"Error: some rungs shows touch.")
+        return 1
+
+def validate_rungs(sensor_addr, side):
+    print("Don't touch any rungs~")
+    check_no_touch(sensor_addr)
+    for rung_index in range(10):
+        while True:
+            input(f"Please only touch rung {rung_index}{side}. Press Enter when your hand is on it.")
+            status = read_touch_status(sensor_addr)
+            if status & (1 << rung_index):
+                print(f"Rung {rung_index} detected touch. Good!")
+                break # Move to the next rung
+            else:
+                print(f"Rung {rung_index} did not detect touch. I sense: {format(status, 'b')}")
+                continue  # Retry the same rung
+    input(f"Don't touch any rungs. Press Enter when ready~")
+    touched = check_no_touch(sensor_addr)
+    if not touched:
+        print("Validation completed successfully.")

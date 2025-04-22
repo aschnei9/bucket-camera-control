@@ -291,14 +291,18 @@ def generate_cross_obj(rungTouch_file, file_base, animal):
     start_str = start_datetime.strftime('%Y-%m-%d_%H-%M-%S')
     end_str = end_datetime.strftime('%Y-%m-%d_%H-%M-%S')
     l_beam, m_beam, r_beam = [overlap_merging(remove_beam_broken_glitch(find_ranges(rungTouch_arr[x])), grace_value = 1000) for x in ['beam_left', 'beam_middle', 'beam_right']]
+    TI_A = get_rungTouch_interval(rungTouch_arr["touch_0x5A"])
+    TI_B = get_rungTouch_interval(rungTouch_arr["touch_0x5B"])
     save_obj = {
         "videos_0x5B_status" : False,
         "videos_0x5A_status" : False,
         "left_beam_broken_interval" : l_beam,
         "middle_beam_broken_interval" : m_beam,
         "right_beam_broken_interval" : r_beam,
-        "touch_interval_0x5A" : get_rungTouch_interval(rungTouch_arr["touch_0x5A"]),
-        "touch_interval_0x5B" : get_rungTouch_interval(rungTouch_arr["touch_0x5B"]),
+        "touch_interval_0x5A_raw" : TI_A,
+        "touch_interval_0x5B_raw" : TI_B,
+        "touch_interval_0x5A" : [overlap_merging(x, grace_value=50) for x in TI_A],
+        "touch_interval_0x5B" : [overlap_merging(x, grace_value=50) for x in TI_B],
         "start_date_time": start_datetime,
         "end_date_time": end_datetime,
         "valid_crosses" : [] # a list of cross dictionaries

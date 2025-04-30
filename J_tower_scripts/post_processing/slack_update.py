@@ -18,9 +18,9 @@ cage1_animal = "RCC00027"
 cage2_animal = "RCC00033"
 cage3_animal = "RCC00034"
 cage4_animal = "RCC00028"
-cage5_animal = "RCC00030"
+cage5_animal = "RCCtest"
 
-animals = [cage2_animal, cage3_animal, cage1_animal, cage4_animal]
+animals = [cage5_animal]
 
 device_dict = {
     f'{cage1_animal}-ladder' : 'cage1-ladder@10.225.179.164', # cage1

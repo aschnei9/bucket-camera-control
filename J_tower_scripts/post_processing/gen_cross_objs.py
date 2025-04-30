@@ -1,9 +1,6 @@
 from post_pro_utils import *
-from datetime import datetime, timedelta
-import numpy as np
 import pandas as pd
 import pickle
-import os
 
 root, video_path, video_ts_path, ladder_csv_prefix = None, None, None, None # needs to know which animal
 
@@ -339,6 +336,29 @@ def generate_cross_obj(rungTouch_file, file_base, animal):
     obj_path=f"{root}/rungTouch_objs"
     os.makedirs(obj_path, exist_ok=True)
     obj_fname = f"{obj_path}/rungTouch_{animal}_{start_str}_To_{end_str}.pkl"
+
+    # aligning ecube data
+    e_err_msg = "Ecube alignment is not good, I skip..."
+    ecube_loc = f"/media/bs005r/RCC00035_record/RCC00025_L3_W2_2025-04-29_17-43-12"
+    ecube_files = find_ecube_files(start_datetime, ecube_loc)
+    if len(ecube_files) < 6 or len(ecube_files) > 8:
+        print(f"I got {len(ecube_files)} ecube files. Expecting 6 to 8, skipping.")
+    else:
+        sync_missing, ecube_align_status, rungTouch_arr = align_to_ecube(rungTouch_arr, ecube_files)
+        save_obj["ecube_sync_missing_idx"] = sync_missing
+        save_obj["ecube_status"] = align_status
+        if ecube_align_status == "good":
+            save_obj["ecube_files"] = ecube_files
+            for cd in valid_cross_dicts:
+                cs = cd["cross_start"]
+                ce = cd["cross_end"]
+                cd["start_ecube_file_idx"] = rungTouch_arr["ecube_file_idx"][cs]
+                cd["start_ecube_sample_idx"] = rungTouch_arr["ecube_local_sample_idx"][cs]
+                cd["end_ecube_file_idx"] = rungTouch_arr["ecube_file_idx"][ce]
+                cd["end_ecube_sample_idx"] = rungTouch_arr["ecube_local_sample_idx"][ce]    
+        else:
+            print(f"ecube alignment not good: {ecube_align_status}, skipping ecube")
+    
     with open(obj_fname, 'wb') as f:
         pickle.dump(save_obj, f)
     print(f"{obj_fname} has {len(save_obj['valid_crosses'])} crosses. Successfully written!")
@@ -348,7 +368,7 @@ def generate_cross_obj(rungTouch_file, file_base, animal):
 # file_base = "/media/bs001r/watchtower_tmp"
 # rungTouch_file= f"{file_base}/{animal}/touch_digital/{animal}-ladder_startAt_2024-09-11_20-27-04_digital.csv"
 
-animal = "RCC00027"
-file_base = "/media/bs005r"
-rungTouch_file = f'{file_base}/{animal}/touch_digital/{animal}-ladder_startAt_2024-12-27_22-09-38_digital.csv'
-
+# animal = "RCCtest"
+# file_base = "/media/bs005r"
+# rungTouch_file = f'{file_base}/{animal}/touch_digital/{animal}-ladder_startAt_2025-04-26_22-32-23_digital.csv'
+# tmp_fname, tmp_obj = generate_cross_obj(rungTouch_file, file_base, animal)

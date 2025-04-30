@@ -3,6 +3,8 @@ import csv
 from collections import deque
 from datetime import datetime, timedelta
 import numpy as np
+import neuraltoolkit as ntk
+import os
 
 # you don't need to change these variables
 fps = 60
@@ -11,6 +13,9 @@ vid_postfix = ".h264"
 num_rungs = 10
 video_cut_buffer = 2 # 2 seconds
 rung_sampling_Hz = 1000
+fs = 25000 # ecube sampling rate
+assert 1000000000 % fs == 0, 'It is assumed that the sampling rate evenly divides a second, if not this code ' \
+                             'might not function precisely as expected.'
 ts_postfix = "_sync_timestamp.csv"
 ladder_csv_postfix = "_digital.csv"
 frame_cant_find_err = "frame not in"
@@ -96,7 +101,8 @@ def create_align_matrix(rungTouch_file):
         ('beam_right', np.uint8), ('state_machine', np.uint8),
         ('touch_0x5A', np.uint16), ('touch_0x5B', np.uint16), ('light_state', np.uint8),
         ('frame_camera1', np.uint32), ('frame_camera2', np.uint32),
-        ('frame_timestamp_camera1', np.float64), ('frame_timestamp_camera2', np.float64)
+        ('frame_timestamp_camera1', np.float64), ('frame_timestamp_camera2', np.float64),
+        ('ecube_file_idx', np.uint32), ('ecube_local_sample_idx', np.uint32)
     ]
     tmp = np.array(read_csv(rungTouch_file)[1:]).T
     num_samples = tmp.shape[1]
@@ -167,6 +173,7 @@ def get_sync_start_duration(df, sample_freq, sync_col=1, offset = 0):
     sync_signal = [int(x[sync_col]) for x in df]
     sync_frames = find_ranges(sync_signal, offset = offset)
     sync_info = [(x[0], round((x[1] - x[0])/sample_freq*2)/2 ) for x in sync_frames] # (sampling start point, sync signal length [seconds])
+    sync_info = [x for x in sync_info if x[1] > 0.5]
     return sync_info
 
 # this is written like a DNA local alignment, Dynamic programming
@@ -356,3 +363,126 @@ def get_frame_completion(video_timestamp_files, fps):
     frames_taken = end_frame_count - start_frame_count
     frames_expected = round((end_ts - start_ts) * fps)
     return frames_expected, frames_taken
+
+# for aligning ecube files to touches
+def find_ecube_files(touch_start, ecube_digital_loc,
+                     ecube_file_duration = 5, # minutes
+                     touch_file_duration = 30, # minutes
+                     touch_buffer = 1 # minutes, to buffer for clock difference between ecube and ladder-pi,
+                    ):
+    search_start = touch_start - timedelta(minutes=touch_buffer)
+    search_end = search_start + timedelta(minutes=touch_file_duration + touch_buffer)
+    ecube_files = os.listdir(ecube_digital_loc)
+    ecube_files = [f for f in ecube_files if f.startswith("DigitalPanel") and f.endswith(".bin")]
+    matching_files = []
+    for filename in ecube_files:
+        # Example filename: DigitalPanel_10_Channels_bool_masked_uint64_2025-04-26_23-05-17.bin
+        parts = filename.split("_")
+        date_str = "_".join(parts[-2:]).replace(".bin", "")
+        ecube_start = datetime.strptime(date_str, "%Y-%m-%d_%H-%M-%S")
+        ecube_end = ecube_start + timedelta(minutes=ecube_file_duration)
+        # Check if ecube file overlaps with touch_digital time window
+        if not (ecube_end < search_start or ecube_start > search_end):
+            matching_files.append(f"{ecube_digital_loc}/{filename}")
+    matching_files = sorted(matching_files)
+    return matching_files
+
+def find_ranges_ecube_np(arr):
+    arr = np.asarray(arr)
+    diffs = np.diff(arr.astype(int))
+    start_idxs = np.where(diffs == 1)[0] + 1
+    stop_idxs = np.where(diffs == -1)[0]
+    # Handle if signal starts high
+    if arr[0] == 1:
+        start_idxs = np.insert(start_idxs, 0, 0)
+    # Handle if signal ends high
+    if arr[-1] == 1:
+        stop_idxs = np.append(stop_idxs, len(arr) - 1)
+    return np.stack((start_idxs, stop_idxs), axis=1)
+
+def get_ecube_sync(ecbue_files, sync_pulse_channel = 3):
+    sync_signal = []
+    all_file_lengths = []
+    for df in ecbue_files:
+        t, dr = ntk.load_digital_binary_allchannels(df)
+        signal = dr[sync_pulse_channel]
+        sync_signal.append(signal)
+        all_file_lengths.append(len(signal))
+    sync_signal = np.concatenate(sync_signal)
+    all_file_lengths = np.array(all_file_lengths)
+    file_starts = np.cumsum(np.insert(all_file_lengths, 0, 0))[:-1]
+    sync_start_stop = find_ranges_ecube_np(sync_signal)
+    ecube_sync = [(start, round((stop - start) / fs * 2) / 2) for start, stop in sync_start_stop]
+    return ecube_sync, file_starts
+
+def align_to_ecube(rungTouch_arr, ecube_files, ecube_sync_channel = 3):
+    sync_missing, sm_error_code = -51, -33
+    rung_sync = get_sync_start_duration(rungTouch_arr, 1000, sync_col=2)
+    ecube_sync, file_starts = get_ecube_sync(ecube_files, sync_pulse_channel = ecube_sync_channel)
+    if len(rung_sync) > len(ecube_sync):
+        print(f'''I assume len(rung_sync) < len(ecube_sync), but
+            got {len(rung_sync)} and {len(ecube_sync)}, failed''')
+        return sync_missing, "more_rung_sync_than_vid_sync", rungTouch_arr
+
+    aligned_r_sync, aligned_e_sync, dp_score, trace = align_pulses_DP(rung_sync, ecube_sync)
+    offset, aligned_r_sync, aligned_e_sync = remove_leading_gaps(aligned_r_sync, aligned_e_sync)
+
+    sync_missing = [i for i, x in enumerate(aligned_e_sync) if x == -1]
+    # min_diff measure the error of the optimal DP alignment solution
+    min_diff = sum([abs(aligned_r_sync[i] - aligned_e_sync[i]) for i in range(len(aligned_r_sync))])
+    aligned_ecube_sync = ecube_sync[offset: offset+len(aligned_r_sync)-len(sync_missing)]
+    
+    if sync_missing:
+        print(f"ecube sync missing at {sync_missing}, fixing it. Fixed alignment (rung sync followed by video sync):")
+        for idx in sync_missing:
+            aligned_ecube_sync.insert(idx, (sm_error_code, -3)) # (-33, -3) is a placeholder sync pulse
+        print(aligned_r_sync)
+        print(aligned_e_sync)
+
+    if min_diff > 200 or (len(aligned_r_sync) != len(aligned_ecube_sync)):
+        print(f"The error in sync is too great: {min_diff}, giving up. Here is ecube sync:")
+        print(ecube_sync)
+        print("aligned vid sync")
+        print(aligned_e_sync)
+        print("here is rung sync")
+        print(rung_sync)
+        print("aligned rung sync")
+        print(aligned_e_sync)
+        return sync_missing, "sync_error_too_great", rungTouch_arr
+
+    # alignment of the sync pulse is good, adding it to rungTouch_arr
+    rung_sync_idx = np.array([x[0] for x in rung_sync])
+    ecube_sync_idx = np.array([x[0] for x in aligned_ecube_sync])
+    n_rung_samples = rungTouch_arr.shape[0]
+    
+    rung_ecube_samples = np.zeros(n_rung_samples)
+    
+    # --- Between sync points: interpolate ---
+    for i in range(len(rung_sync_idx) - 1):
+        start_idx = rung_sync_idx[i]
+        end_idx = rung_sync_idx[i + 1]
+        ecube_start = ecube_sync_idx[i]
+        ecube_end = ecube_sync_idx[i + 1]
+        
+        num_steps = end_idx - start_idx
+        rung_ecube_samples[start_idx:end_idx] = np.linspace(ecube_start, ecube_end, num_steps, endpoint=False)
+    
+    extrapolate_slope = fs/rung_sampling_Hz  # ecube samples per rung sample
+    # --- After the last sync point: extrapolate ---
+    final_rung = rung_sync_idx[-1]
+    final_ecube = ecube_sync_idx[-1]
+    n_after = n_rung_samples - final_rung
+    rung_ecube_samples[final_rung:] = final_ecube + extrapolate_slope * np.arange(n_after)
+    
+    # --- Before the first sync point: extrapolate ---
+    first_rung = rung_sync_idx[0]
+    first_ecube = ecube_sync_idx[0]
+    rung_ecube_samples[:first_rung] = first_ecube - extrapolate_slope * np.arange(first_rung, 0, -1)
+
+    rung_ecube_samples = np.round(rung_ecube_samples).astype(int)
+
+    file_indices = np.searchsorted(file_starts, rung_ecube_samples, side='right') - 1
+    local_sample_indices = rung_ecube_samples - file_starts[file_indices]
+    rungTouch_arr['ecube_file_idx'] = file_indices
+    rungTouch_arr['ecube_local_sample_idx'] = local_sample_indices
+    return sync_missing, "good", rungTouch_arr

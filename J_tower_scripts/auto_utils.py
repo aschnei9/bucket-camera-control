@@ -65,33 +65,33 @@ MPR121_TOUCHTH_0 = 0x41
 MPR121_RELEASETH_0 = 0x42
 TOUCH_STATUS = 0x00
 
-def write_register(i2c_addr, address, value):
-    bus = smbus2.SMBus(1)
+def write_register(i2c_addr, address, value, bus_num):
+    bus = smbus2.SMBus(bus_num)
     bus.write_byte_data(i2c_addr, address, value)
 
-def read_touch_status(i2c_addr):
-    bus = smbus2.SMBus(1)
+def read_touch_status(i2c_addr, bus_num):
+    bus = smbus2.SMBus(bus_num)
     status = bus.read_word_data(i2c_addr, TOUCH_STATUS)
     print(f"I sense: {format(status, 'b')}")
     return status
 
-def reset_mpr121(i2c_addr):
-    write_register(i2c_addr, MPR121_SOFTRESET, 0x63)
+def reset_mpr121(i2c_addr, bus_num):
+    write_register(i2c_addr, MPR121_SOFTRESET, 0x63, bus_num)
     time.sleep(0.1)
     for i in range(0x2B, 0x40):
-        write_register(i2c_addr, i, 0x00)
-    write_register(i2c_addr, MPR121_ECR, 0x00)
+        write_register(i2c_addr, i, 0x00, bus_num)
+    write_register(i2c_addr, MPR121_ECR, 0x00, bus_num)
     for i in range(12):
-        write_register(i2c_addr, MPR121_TOUCHTH_0 + 2 * i, 10)  # !!! our modified threshold, default is 12
-        write_register(i2c_addr, MPR121_RELEASETH_0 + 2 * i, 6)  # Default release threshold
+        write_register(i2c_addr, MPR121_TOUCHTH_0 + 2 * i, 10, bus_num)  # !!! our modified threshold, default is 12
+        write_register(i2c_addr, MPR121_RELEASETH_0 + 2 * i, 6, bus_num)  # Default release threshold
     # Set debounce and filter settings to default
-    write_register(i2c_addr, MPR121_DEBOUNCE, 0x11)  # Touch debounce = 1, release debounce = 1
-    write_register(i2c_addr, MPR121_CONFIG1, 0x10)   # FFI = 00, CDC = 16
-    write_register(i2c_addr, MPR121_CONFIG2, 0x20)   # CDT = 001, SFI = 00, ESI = 0
-    write_register(i2c_addr, MPR121_ECR, 0x8F)  # Enable all electrodes
+    write_register(i2c_addr, MPR121_DEBOUNCE, 0x11, bus_num)  # Touch debounce = 1, release debounce = 1
+    write_register(i2c_addr, MPR121_CONFIG1, 0x10, bus_num)   # FFI = 00, CDC = 16
+    write_register(i2c_addr, MPR121_CONFIG2, 0x20, bus_num)   # CDT = 001, SFI = 00, ESI = 0
+    write_register(i2c_addr, MPR121_ECR, 0x8F, bus_num)  # Enable all electrodes
 
-def check_no_touch(sensor_addr):
-    status = read_touch_status(sensor_addr)
+def check_no_touch(sensor_addr, bus_num):
+    status = read_touch_status(sensor_addr, bus_num)
     if status == 0:
         print(f"All rungs correctly shows no touch. Good!")
         return 0
@@ -99,13 +99,13 @@ def check_no_touch(sensor_addr):
         print(f"Error: some rungs shows touch.")
         return 1
 
-def validate_rungs(sensor_addr, side):
+def validate_rungs(sensor_addr, side, bus_num):
     print("Don't touch any rungs~")
-    check_no_touch(sensor_addr)
+    check_no_touch(sensor_addr, bus_num)
     for rung_index in range(10):
         while True:
             input(f"Please only touch rung {rung_index}{side}. Press Enter when your hand is on it.")
-            status = read_touch_status(sensor_addr)
+            status = read_touch_status(sensor_addr, bus_num)
             if status & (1 << rung_index):
                 print(f"Rung {rung_index} detected touch. Good!")
                 break # Move to the next rung
@@ -113,6 +113,6 @@ def validate_rungs(sensor_addr, side):
                 print(f"Rung {rung_index} did not detect touch. I sense: {format(status, 'b')}")
                 continue  # Retry the same rung
     input(f"Don't touch any rungs. Press Enter when ready~")
-    touched = check_no_touch(sensor_addr)
+    touched = check_no_touch(sensor_addr, bus_num)
     if not touched:
         print("Validation completed successfully.")

@@ -8,6 +8,12 @@ sudo raspi-config # change the keyboard option to US keyboard
 ssh-keygen -t rsa -b 2048
 ssh-copy-id jimmy.zhong@marvin.wustl.edu
 
+# disable bluetooth and wifi
+sudo nano /boot/firmware/config.txt
+dtoverlay=disable-wifi
+dtoverlay=disable-bt
+
+
 ### ladder pi only
 # Enable i2c communicate
 sudo raspi-config => navigate to "Interfacing Options". Select I2C and enable it.
@@ -16,6 +22,9 @@ sudo raspi-config => navigate to "Interfacing Options". Select I2C and enable it
 sudo nano /boot/firmware/config.txt
 set the I2C clock rate to 400 kHz (which is faster than the default 100 kHz), add or modify the following line:
 dtparam=i2c_arm=on,i2c_arm_baudrate=400000
+dtoverlay=disable-wifi
+dtoverlay=disable-bt
+dtoverlay=i2c-gpio,bus=2,i2c_gpio_sda=17,i2c_gpio_scl=27
 
 sudo i2cdetect -y 1 => make sure you see both 5A and 5B
 
@@ -32,8 +41,13 @@ scp -r J_tower_scripts ${cage_name}-ladder@${cage_name}-ladder:~/Desktop
 scp -r J_tower_scripts ${cage_name}-camera1@${cage_name}-camera1:~/Desktop
 scp -r J_tower_scripts ${cage_name}-camera2@${cage_name}-camera2:~/Desktop
 
+## remove the windows newline character from the shell scripts
+sed -i 's/\r$//' ./Desktop/J_tower_scripts/camera_recording.sh
+
 ## to stream video remotely
 sudo bash -c 'echo 1 > /sys/module/imx296/parameters/trigger_mode'
+
+libcamera-still --awbgains 1,1.5 -o focus.jpg -t 100; scp focus.jpg jimmy.zhong@marvin.wustl.edu:/media/bs005r/RCCtest
 
 libcamera-vid --awbgains 1,1.5 -o focus.h264 -t 1000; scp focus.h264 jimmy.zhong@marvin.wustl.edu:/media/bs001r/watchtower_tmp/J_tower_test
 

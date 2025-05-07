@@ -110,7 +110,7 @@ device = get_hostname()
 cage_num, camera = device.split("-")
 log_file = f"log_{device}_{get_str_now()}.txt"
 
-encoder = H264Encoder(bitrate=10000000)
+encoder = H264Encoder(bitrate=2000000) # birate is 2mb/s => good enough
 output = SplitFileOutput(animal_name, camera, file_duration)
 try:
     picam2.start_recording(encoder, output)

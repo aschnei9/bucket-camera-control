@@ -3,6 +3,7 @@ import time
 import RPi.GPIO as GPIO
 import csv
 import sys
+from datetime import datetime
 from auto_utils import validate_rungs, get_hostname, read_touch_status, get_str_now, upload_file, reset_mpr121, write_log, create_dir
 
 sample_freq = 1000 # Hz
@@ -15,6 +16,9 @@ sync_pin = 19
 if "cage5" in get_hostname():
     sync_pin = 21 # cage5 pin 19 is broken
 start_pin = 20
+
+face_addr, face_bus = 0x5B, 1
+back_addr, back_bus = 0x5A, 2
 
 try:
     if len(sys.argv) < 3:
@@ -31,25 +35,22 @@ except ValueError as e:
     print(f"Error: {e}")
     sys.exit(1)
 
-ladder_error_msg = 'Did you plug in both side of the ladder? use \n "sudo i2cdetect -y 1" \n to make sure you see both 5A and 5B'
 try:
-    reset_mpr121(0x5B)
+    reset_mpr121(face_addr, face_bus)
 except OSError as e:
-    print(f"ERROR !!!!!! \n Ladder 0x5B (face): {e}")
-    print(ladder_error_msg)
+    print(f"ERROR !!!!!! \n Ladder {face_addr}, bus {face_bus} (face) not connected: {e}")
     sys.exit(1)
 
 try:
-    reset_mpr121(0x5A)
+    reset_mpr121(back_addr, back_bus)
 except OSError as e:
-    print(f"ERROR !!!!!! \n Ladder 0x5A (back) Input/output error: {e}")
-    print(ladder_error_msg)
+    print(f"ERROR !!!!!! \n Ladder {back_addr}, bus {back_bus} (face) not connected: {e}")
     sys.exit(1)
 
 if validating:
-    validate_rungs(0x5B, "B")
-    validate_rungs(0x5A, "A")
-print(f"MPR121 reset to desired settings. {read_touch_status(0x5B)}, {read_touch_status(0x5A)}")
+    validate_rungs(face_addr, "B", face_bus)
+    validate_rungs(back_addr, "A", back_bus)
+print(f"MPR121 reset to desired settings. {read_touch_status(face_addr, face_bus)}, {read_touch_status(back_addr, back_bus)}")
 
 '''
 The columns for the output csv is:
@@ -80,8 +81,8 @@ def record_digital(out_file, sampling_duration = 1800): # seconds, 30 minutes
                 cur_row[4] = -1 
             else:
                 try:
-                    cur_row[3] = i2c_bus.read_word_data(0x5A, 0x00)
-                    cur_row[4] = i2c_bus.read_word_data(0x5B, 0x00)
+                    cur_row[3] = i2c_back.read_word_data(back_addr, 0x00)
+                    cur_row[4] = i2c_face.read_word_data(face_addr, 0x00)
                 except OSError as e:
                     print(f"I2C communication error: {e}")
                     cur_row[3] = -1
@@ -89,7 +90,13 @@ def record_digital(out_file, sampling_duration = 1800): # seconds, 30 minutes
                     too_slow += 1
             cur_row[1] = GPIO.input(sync_pin)
             cur_row[2] = (GPIO.input(beam_left) << 2) | (GPIO.input(beam_middle) << 1) | (GPIO.input(beam_right))
-            cur_row[5] = GPIO.input(light_pin)
+            
+            # cur_row[5] = GPIO.input(light_pin)
+            hour = datetime.fromtimestamp(begintime).hour
+            light_state = 1 if 7 <= hour < 19 else 0
+            GPIO.output(light_pin, light_state)
+            cur_row[5] = light_state
+            
             writer.writerow(cur_row)
             nrow += 1
             begintime += step_time
@@ -99,7 +106,8 @@ def record_digital(out_file, sampling_duration = 1800): # seconds, 30 minutes
 try:
     GPIO.setmode(GPIO.BCM)
     GPIO.setup(sync_pin, GPIO.IN, pull_up_down=GPIO.PUD_UP)
-    GPIO.setup(light_pin, GPIO.IN)
+    # GPIO.setup(light_pin, GPIO.IN)
+    GPIO.setup(light_pin, GPIO.OUT)
     GPIO.setup(start_pin, GPIO.IN)
     GPIO.setup(beam_left, GPIO.IN, pull_up_down=GPIO.PUD_DOWN)
     GPIO.setup(beam_middle, GPIO.IN, pull_up_down=GPIO.PUD_DOWN)
@@ -129,8 +137,10 @@ if validating:
     print("Beam validation completed successfully.")
 
 try:
-    i2c_bus = SMBus()
-    i2c_bus.open(1)
+    i2c_face = SMBus()
+    i2c_face.open(face_bus)
+    i2c_back = SMBus()
+    i2c_back.open(back_bus)
 except ValueError as e:
     print("Failed to open i2c communcation, did you do")
     print('1. sudo raspi-config => navigate to "Interfacing Options". Select I2C and enable it.')
@@ -148,6 +158,8 @@ try:
 except KeyboardInterrupt:
     GPIO.cleanup()
     print("GPIO cleanup done.")
-    i2c_bus.close()
+    i2c_face.close()
+    i2c_back.close()
     out_csv.close()
+
 

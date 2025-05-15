@@ -465,7 +465,7 @@ def calculate_side_offset(cross_dict):
     return baseA_offset, baseB_offset
 
 def gen_graph_less(filled_arr, num_samples, num_rungs, tmin, cd, buffer = 500,
-                   fig_size = [4,4],
+                   fig_size = [4,4], show_right_end = False,
                    labs = ['A side', 'B side'], shade_thsd = False):
     fig, ax = plt.subplots(ncols=1, nrows=1, figsize = fig_size)
     ax.set_xlim(0, num_samples)
@@ -483,6 +483,8 @@ def gen_graph_less(filled_arr, num_samples, num_rungs, tmin, cd, buffer = 500,
         handles = [plt.Line2D([0], [0], color='black', alpha=0.6, linewidth=0.5),
                    plt.Line2D([0], [0], color='black', linestyle='--', linewidth=0.7)]
         labels = labs
+    if show_right_end:
+        ax.axvline(x=filled_arr.shape[1], color='red', linewidth=1)
     if shade_thsd:
         high_count = filled_arr.sum(axis=0)
         binary_mask = high_count >= shade_thsd * 0.2 # "high" in filled_arr is 0.2

@@ -385,6 +385,7 @@ def find_ecube_files(touch_start, ecube_digital_loc,
         if not (ecube_end < search_start or ecube_start > search_end):
             matching_files.append(f"{ecube_digital_loc}/{filename}")
     matching_files = sorted(matching_files)
+    print(matching_files)
     return matching_files
 
 def find_ranges_ecube_np(arr):
@@ -415,7 +416,7 @@ def get_ecube_sync(ecbue_files, sync_pulse_channel = 3):
     ecube_sync = [(start, round((stop - start) / fs * 2) / 2) for start, stop in sync_start_stop]
     return ecube_sync, file_starts
 
-def align_to_ecube(rungTouch_arr, ecube_files, ecube_sync_channel = 3):
+def align_to_ecube(rungTouch_arr, ecube_files, ecube_sync_channel):
     sync_missing, sm_error_code = -51, -33
     rung_sync = get_sync_start_duration(rungTouch_arr, 1000, sync_col=2)
     ecube_sync, file_starts = get_ecube_sync(ecube_files, sync_pulse_channel = ecube_sync_channel)

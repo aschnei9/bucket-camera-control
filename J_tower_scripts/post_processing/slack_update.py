@@ -13,14 +13,15 @@ os.environ['MKL_NUM_THREADS'] = NCPU
 os.environ['NUMEXPR_NUM_THREADS'] = NCPU
 os.environ['OMP_NUM_THREADS'] = NCPU
 
-base = "/media/bs005r"
+base = "/media/bs006r"
 cage1_animal = "RCC00027"
 cage2_animal = "RCC00033"
 cage3_animal = "RCC00034"
 cage4_animal = "RCC00028"
-cage5_animal = "RCCtest"
+cage5_animal = "empty"
+cage6_animal = "RCC00041Ladder"
 
-animals = [cage5_animal]
+animals = [cage6_animal]
 
 device_dict = {
     f'{cage1_animal}-ladder' : 'cage1-ladder@10.225.179.164', # cage1
@@ -37,7 +38,10 @@ device_dict = {
     f'{cage4_animal}-camera2' : 'cage4-camera2@10.225.179.139',
     f'{cage5_animal}-ladder' : 'cage5-ladder@10.225.179.221', # cage5
     f'{cage5_animal}-camera1' : 'cage5-camera1@10.225.179.126',
-    f'{cage5_animal}-camera2' : 'cage5-camera2@10.225.179.44'
+    f'{cage5_animal}-camera2' : 'cage5-camera2@10.225.179.44',
+    f'{cage6_animal}-ladder' : 'cage6-ladder@10.225.179.203', # cage6
+    f'{cage6_animal}-camera1' : 'cage6-camera1@10.225.179.184',
+    f'{cage6_animal}-camera2' : 'cage6-camera2@10.225.179.97',
 }
 
 def get_recent_files(folder_path):
@@ -47,7 +51,7 @@ def get_recent_files(folder_path):
         file_path = os.path.join(folder_path, filename)
         if os.path.isfile(file_path):
             file_mod_time = os.path.getmtime(file_path)
-            if 7 * 60 <= start_time - file_mod_time <= 60 * 60: # last hour
+            if 7 * 60 <= start_time - file_mod_time <= 5 * 60 * 60: # last hour
                 new_files.append(filename)
     return new_files
 
@@ -75,7 +79,16 @@ def main():
                 else:
                     done_list.append(last_digital_f)
                 print(last_digital_f)
-                obj_fname, cross_obj = generate_cross_obj(f"{digi_folder}/{last_digital_f}", base, animal)
+                if animal == "RCC00041Ladder":
+                    ecube_loc = "/media/bs006r/RCC00036_40_41/RCC00041_L1_W2_2025-05-14_20-21-35"
+                    ecube_sync_channel = 2
+                    print("doing ecube")
+                else:
+                    ecube_loc = None
+                    ecube_sync_channel = None
+                    print("not doing ecube")
+                obj_fname, cross_obj = generate_cross_obj(f"{digi_folder}/{last_digital_f}", base,
+                                                          animal, ecube_loc, ecube_sync_channel)
                 valid_crosses = cross_obj['valid_crosses']
                 light_on = cross_obj['light_state_activate_seconds']
                 msg += f"{last_digital_f}, light activated for {light_on} seconds\n"

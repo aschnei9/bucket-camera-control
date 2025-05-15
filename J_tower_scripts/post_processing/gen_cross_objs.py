@@ -178,7 +178,7 @@ def get_valid_crosses_range(rungTouch_arr, save_obj):
                 cs = onLadder_during_pre_beam[-1][0]
             if cs < side_beam_pre[0]:
                 err_msg += "error1_TouchStartsBeforeBeam_"
-                cs = side_beam_pre[0]
+                # cs = side_beam_pre[0]
         else:
             err_msg += "error2_NoTouchDuringPreBeam_"
             cs = side_beam_pre[0]
@@ -199,7 +199,7 @@ def get_valid_crosses_range(rungTouch_arr, save_obj):
                 if ce > side_beam_post[1]:
                     print("giving up correction, giving warning3: TouchEndsAfterBeam")
                     err_msg += "warning3_TouchEndsAfterBeam_" # mouse some times scretch their hind limb
-                    ce = side_beam_post[1]
+                    # ce = side_beam_post[1]
         else:
             err_msg += "warning4_NoTouchDuringPostBeam_" # mouse often jump from 5,6 rung and directly land on the other side
             ce = side_beam_post[1]
@@ -275,7 +275,9 @@ def fill_video_attribute(cam, videofile_start_end, c_dict, rungTouch_arr):
         c_dict[f"inVideo_frame_start_end_{cam}"] = [(s_cut_idx, s_video_last_frame), (1, e_cut_idx)]
     return c_dict
 
-def generate_cross_obj(rungTouch_file, file_base, animal):
+def generate_cross_obj(rungTouch_file, file_base, animal,
+                       ecube_loc = False,
+                       ecube_sync_channel = False):
     initialized_variables(rungTouch_file, animal)
     start_time = rungTouch_file.replace(ladder_csv_prefix, "").replace(ladder_csv_postfix, "")
     print(ladder_csv_prefix)
@@ -315,6 +317,8 @@ def generate_cross_obj(rungTouch_file, file_base, animal):
         save_obj["hardware_issue"] = "beam_blocked_by_something_else"
         print(f"beam blocked by something else, the activation time was: {beam_stats}")
         valid_cross_dicts = simple_get_valid_cross(rungTouch_arr, save_obj)
+    elif ecube_loc:
+        valid_cross_dicts = simple_get_valid_cross(rungTouch_arr, save_obj)
     else:
         valid_cross_dicts = get_valid_crosses_range(rungTouch_arr, save_obj)
     for camera, side in zip(["camera1", "camera2"], ["videos_0x5B", "videos_0x5A"]):
@@ -336,28 +340,28 @@ def generate_cross_obj(rungTouch_file, file_base, animal):
     obj_path=f"{root}/rungTouch_objs"
     os.makedirs(obj_path, exist_ok=True)
     obj_fname = f"{obj_path}/rungTouch_{animal}_{start_str}_To_{end_str}.pkl"
-
-    # aligning ecube data
-    e_err_msg = "Ecube alignment is not good, I skip..."
-    ecube_loc = f"/media/bs005r/RCC00035_record/RCC00025_L3_W2_2025-04-29_17-43-12"
-    ecube_files = find_ecube_files(start_datetime, ecube_loc)
-    if len(ecube_files) < 6 or len(ecube_files) > 8:
-        print(f"I got {len(ecube_files)} ecube files. Expecting 6 to 8, skipping.")
-    else:
-        sync_missing, ecube_align_status, rungTouch_arr = align_to_ecube(rungTouch_arr, ecube_files)
-        save_obj["ecube_sync_missing_idx"] = sync_missing
-        save_obj["ecube_status"] = align_status
-        if ecube_align_status == "good":
-            save_obj["ecube_files"] = ecube_files
-            for cd in valid_cross_dicts:
-                cs = cd["cross_start"]
-                ce = cd["cross_end"]
-                cd["start_ecube_file_idx"] = rungTouch_arr["ecube_file_idx"][cs]
-                cd["start_ecube_sample_idx"] = rungTouch_arr["ecube_local_sample_idx"][cs]
-                cd["end_ecube_file_idx"] = rungTouch_arr["ecube_file_idx"][ce]
-                cd["end_ecube_sample_idx"] = rungTouch_arr["ecube_local_sample_idx"][ce]    
+    
+    if ecube_loc:
+        # aligning ecube data
+        e_err_msg = "Ecube alignment is not good, I skip..."
+        ecube_files = find_ecube_files(start_datetime, ecube_loc)
+        if len(ecube_files) < 6 or len(ecube_files) > 8:
+            print(f"I got {len(ecube_files)} ecube files. Expecting 6 to 8, skipping.")
         else:
-            print(f"ecube alignment not good: {ecube_align_status}, skipping ecube")
+            sync_missing, ecube_align_status, rungTouch_arr = align_to_ecube(rungTouch_arr, ecube_files, ecube_sync_channel)
+            save_obj["ecube_sync_missing_idx"] = sync_missing
+            save_obj["ecube_status"] = align_status
+            if ecube_align_status == "good":
+                save_obj["ecube_files"] = ecube_files
+                for cd in valid_cross_dicts:
+                    cs = cd["cross_start"]
+                    ce = cd["cross_end"]
+                    cd["start_ecube_file_idx"] = rungTouch_arr["ecube_file_idx"][cs]
+                    cd["start_ecube_sample_idx"] = rungTouch_arr["ecube_local_sample_idx"][cs]
+                    cd["end_ecube_file_idx"] = rungTouch_arr["ecube_file_idx"][ce]
+                    cd["end_ecube_sample_idx"] = rungTouch_arr["ecube_local_sample_idx"][ce]    
+            else:
+                print(f"ecube alignment not good: {ecube_align_status}, skipping ecube")
     
     with open(obj_fname, 'wb') as f:
         pickle.dump(save_obj, f)

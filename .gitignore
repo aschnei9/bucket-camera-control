@@ -54,4 +54,4 @@ Temporary Items
 *.mp4
 *.npy
 
-*.ipynb_checkpoints*
+**/.ipynb_checkpoints/

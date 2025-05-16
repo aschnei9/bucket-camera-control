@@ -15,6 +15,7 @@ light_pin = 10
 sync_pin = 19
 if "cage5" in get_hostname():
     sync_pin = 21 # cage5 pin 19 is broken
+    beam_middle = 25
 start_pin = 20
 
 face_addr, face_bus = 0x5B, 1
@@ -38,13 +39,13 @@ except ValueError as e:
 try:
     reset_mpr121(face_addr, face_bus)
 except OSError as e:
-    print(f"ERROR !!!!!! \n Ladder {face_addr}, bus {face_bus} (face) not connected: {e}")
+    print(f"ERROR !!!!!! \n Ladder {str(face_addr)}, bus {face_bus} (face) not connected: {e}")
     sys.exit(1)
 
 try:
     reset_mpr121(back_addr, back_bus)
 except OSError as e:
-    print(f"ERROR !!!!!! \n Ladder {back_addr}, bus {back_bus} (face) not connected: {e}")
+    print(f"ERROR !!!!!! \n Ladder {str(back_addr)}, bus {back_bus} (back) not connected: {e}")
     sys.exit(1)
 
 if validating:
@@ -60,7 +61,10 @@ The columns for the output csv is:
 3. 0x5b
 4. pico pi sync pulse
 '''
-def record_digital(out_file, sampling_duration = 1800): # seconds, 30 minutes
+def record_digital(out_file,
+                   sampling_duration = 1800, # seconds, 30 minutes
+                   cur_light_state = -1 # 0 off, 1 on
+                   ): 
     global out_csv
     cur_row = [0] * 6
     too_slow, too_quick, nrow = 0, 0, 0
@@ -94,7 +98,11 @@ def record_digital(out_file, sampling_duration = 1800): # seconds, 30 minutes
             # cur_row[5] = GPIO.input(light_pin)
             hour = datetime.fromtimestamp(begintime).hour
             light_state = 1 if 7 <= hour < 19 else 0
-            GPIO.output(light_pin, light_state)
+            # second = datetime.fromtimestamp(begintime).second
+            # light_state = 1 if second % 2 == 0 else 0
+            if cur_light_state != light_state:
+                cur_light_state = light_state
+                GPIO.output(light_pin, light_state)
             cur_row[5] = light_state
             
             writer.writerow(cur_row)

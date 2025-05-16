@@ -51,8 +51,9 @@ def get_recent_files(folder_path):
         file_path = os.path.join(folder_path, filename)
         if os.path.isfile(file_path):
             file_mod_time = os.path.getmtime(file_path)
-            if 7 * 60 <= start_time - file_mod_time <= 5 * 60 * 60: # last hour
+            if 7 * 60 <= start_time - file_mod_time <= 7.5 * 60 * 60: # last hour
                 new_files.append(filename)
+    new_files = np.sort(new_files)
     return new_files
 
 def send_slack_message():

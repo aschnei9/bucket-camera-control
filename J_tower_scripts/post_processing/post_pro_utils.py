@@ -13,6 +13,7 @@ vid_postfix = ".h264"
 num_rungs = 10
 video_cut_buffer = 2 # 2 seconds
 rung_sampling_Hz = 1000
+rung_csv_sync_col = 2
 fs = 25000 # ecube sampling rate
 assert 1000000000 % fs == 0, 'It is assumed that the sampling rate evenly divides a second, if not this code ' \
                              'might not function precisely as expected.'
@@ -73,7 +74,7 @@ def find_video_timestamps(directory, target_time_str, video_length = 300,
             file_time = datetime.strptime(str_list[1] + '_' + str_list[2], '%Y-%m-%d_%H-%M-%S')
             if start_time <= file_time <= end_time:
                 matching_files.append((filename, file_time))
-        except (IndexError, ValueError):
+        except (IndexErrorr, ValueError):
             # Skip files that don't match the expected format
             continue
     matching_files.sort(key=lambda x: x[1])
@@ -247,84 +248,145 @@ def remove_leading_gaps(aligned_r_sync, aligned_v_sync):
             break
     return idx, aligned_r_sync[idx:], aligned_v_sync[idx:]
 
-# camera must be "camera1" or "camera2"
 # ra: rungTouch_arr
-def align_to_videos(ra, timestamps_files_times, camera):
-    sync_missing, sm_error_code = -51, -33
-    rung_sync = get_sync_start_duration(ra, rung_sampling_Hz, sync_col=2)
+def align_to_videos(ra, timestamps_files_times, camera,
+                    alignment_failure_thsd = 99,
+                    sm_error_code = -33):
+    sync_missing_indices = []
+
+    if camera not in ["camera1", "camera2"]:
+        raise ValueError(f'camera must be "camera1" or "camera2", got: {camera}')
+    
     ts_df = []
     for file_time in timestamps_files_times:
         ts_df += read_csv(file_time[0])[1:]
+    
     try:
         frame_idx_start = int(ts_df[0][2])
     except ValueError:
-        raise ValueError(f"Local frame index start should be a int, but I got {ts_df[0][2]}")
+        raise ValueError(f"Local frame index start should be int, got: {ts_df[0][2]}")
+    
+    rung_sync = get_sync_start_duration(ra, rung_sampling_Hz, sync_col=rung_csv_sync_col)
     vid_sync = get_sync_start_duration(ts_df, fps, offset = frame_idx_start)
+
     if len(rung_sync) > len(vid_sync):
-        print(f'''I assume len(rung_sync) < len(vid_sync), but
-            got {len(rung_sync)} and {len(vid_sync)}, failed''')
-        return sync_missing, "more_rung_sync_than_vid_sync", ra
+        print(f'''I assume len(rung_sync) < len(vid_sync), but got {len(rung_sync)} and {len(vid_sync)}, failed''')
+        return sync_missing_indices, "more_rung_sync_than_vid_sync", ra
+
     aligned_r_sync, aligned_v_sync, dp_score, trace = align_pulses_DP(rung_sync, vid_sync)
     offset, aligned_r_sync, aligned_v_sync = remove_leading_gaps(aligned_r_sync, aligned_v_sync)
-    sync_missing = [i for i, x in enumerate(aligned_v_sync) if x == -1]
-    min_diff = sum([abs(aligned_r_sync[i] - aligned_v_sync[i]) for i in range(len(aligned_r_sync))])
-    aligned_video_sync = vid_sync[offset: offset+len(aligned_r_sync)-len(sync_missing)]
-    if sync_missing:
-        print(f"video sync missing at {sync_missing}, fixing it. Fixed alignment (rung sync followed by video sync):")
-        for idx in sync_missing:
-            aligned_video_sync.insert(idx, (sm_error_code, -3)) # (-33, -3) is a filter sync pulse
-        print(aligned_r_sync)
-        print(aligned_v_sync)
-    aligned_rung_sync = rung_sync[:len(aligned_video_sync)]
-    if min_diff > 200 or (len(aligned_rung_sync) != len(aligned_v_sync)):
-        print(f"The error in sync is too great: {min_diff}, giving up. Here is {camera} sync:")
-        print(vid_sync)
-        print("aligned vid sync")
-        print(aligned_v_sync)
-        print("here is rung sync")
-        print(rung_sync)
-        print("aligned rung sync")
-        print(aligned_r_sync)
-        return sync_missing, "sync_error_too_great", ra
-    # normal, proceed to aligning
-    sync_mat = np.array([aligned_rung_sync, aligned_video_sync], dtype=object).T
-    sample_count_sync, pulse_length_sync = sync_mat
+    
+    # Reconstruct aligned (start_time, duration) lists
+    total_diff = 0
+    sample_count_sync = []
+    for i, (r_val, v_val) in enumerate(zip(aligned_r_sync, aligned_v_sync)):
+        if r_val != -1 and v_val != -1:
+            total_diff += abs(r_val - v_val)
+        elif r_val != -1 and v_val == -1: # Gap in video
+            total_diff += 10
+            sync_missing_indices.append(i)
+            vid_sync.insert(i, (sm_error_code, -1))
+        elif r_val == -1 and v_val != -1: # Gap in rung
+            total_diff += 10
+            sync_missing_indices.append(i)
+            rung_sync.insert(i, (sm_error_code, -1))
+        else:
+            raise ValueError("Both rung and video are -1, shouldn't happen.")
+        if abs(r_val - v_val) > 1: # it's aligned, but it's different data
+            sample_count_sync.append((rung_sync[i][0], sm_error_code))
+        else:
+            sample_count_sync.append((rung_sync[i][0], vid_sync[i + offset][0]))
+    # print(sample_count_sync)
+
+    if sync_missing_indices:
+        print(f"Video sync missing at indices {sync_missing_indices}. Injecting placeholders.")
+        print("revised sample_count_sync:")
+        print(sample_count_sync)
+
+    if len(aligned_r_sync) != len(aligned_v_sync):
+        print(f"Length mismatch in alignment for {camera}.")
+        print(f"aligned_r_sync ({len(aligned_r_sync)}): {aligned_r_sync}")
+        print(f"aligned_v_sync ({len(aligned_v_sync)}): {aligned_v_sync}")
+        return sync_missing_indices, "video_and_rung_sync_different_length", ra
+
+    if total_diff > alignment_failure_thsd:
+        print(f"The error in sync is too great: {total_diff}. Giving up. Here is {camera} sync:\n{vid_sync}")
+        print(f"Here is rung sync:\n{rung_sync}")
+        print(f"aligned_r_sync ({len(aligned_r_sync)}): {aligned_r_sync}")
+        print(f"aligned_v_sync ({len(aligned_v_sync)}): {aligned_v_sync}")
+        return sync_missing_indices, "sync_error_too_great", ra
+
+    # Normal, continue to align
     for i in range(len(sample_count_sync) - 1):
-        if sample_count_sync[i][1] != sm_error_code and sample_count_sync[i+1][1] != sm_error_code:
-            sync_sample_start, sync_frame_start = sample_count_sync[i]
-            sync_sample_end, sync_frame_end = sample_count_sync[i+1]
-            sync_frame_start = sync_frame_start - frame_idx_start
-            sync_frame_end = sync_frame_end - frame_idx_start
-            f_dicts = [] # for temperory purpose
-            frame_ts_start = float(ts_df[sync_frame_start][0])
-            frame_sync_pulse_delay = float(ts_df[sync_frame_start][3])
-            if frame_sync_pulse_delay == -1:
-                last_sync_signal = frame_ts_start
+        if (sm_error_code in sample_count_sync[i]) or (sm_error_code in sample_count_sync[i+1]):
+            print(f"Skip unaligned video / rung data: {sample_count_sync[i]}, {sample_count_sync[i+1]}")
+            continue
+        sample_start, frame_start = sample_count_sync[i]
+        sample_end, frame_end = sample_count_sync[i+1]
+        frame_start -= frame_idx_start
+        frame_end -= frame_idx_start
+        f_dicts = [] # for temperory purpose
+        frame_ts_start = float(ts_df[frame_start][0])
+        frame_sync_pulse_delay = float(ts_df[frame_start][3])
+        last_sync_signal = frame_ts_start if frame_sync_pulse_delay == -1 else frame_ts_start - frame_sync_pulse_delay
+        
+        # must store frames in a list, because distinct crosses can have overlapping buffers
+        for f_idx in range(frame_start, frame_end):
+            frame_timestamp = float(ts_df[f_idx][0])
+            f_dicts.append({
+                "global_frame_idx" : f_idx + frame_idx_start,
+                "f_ts" : frame_timestamp,
+                "f_elapsed_time" : frame_timestamp - last_sync_signal})
+        
+        cur_f = 0
+        sample_start_ts = ra[sample_start]["timestamp"]
+        for s_idx in range(sample_start, sample_end):
+            sample_elapsed_time = ra[s_idx]['timestamp'] - sample_start_ts
+            # reach last frame in this sync pulse cycle
+            if cur_f >= len(f_dicts) - 1:
+                frame_data = f_dicts[-1]
             else:
-                last_sync_signal = frame_ts_start - frame_sync_pulse_delay
-            for f_idx in range(sync_frame_start, sync_frame_end):
-                frame_timestamp = float(ts_df[f_idx][0])
-                f_dicts.append({
-                    "global_frame_idx" : f_idx + frame_idx_start,
-                    "f_ts" : frame_timestamp,
-                    "f_elapsed_time" : frame_timestamp - last_sync_signal
-                })
-            cur_f = 0
-            for s_idx in range(sync_sample_start, sync_sample_end):
-                # reach last frame in this sync pulse cycle
-                if cur_f == len(f_dicts) - 1:
-                    ra[s_idx:sync_sample_end][f'frame_{camera}'] = f_dicts[-1]["global_frame_idx"]
-                    ra[s_idx:sync_sample_end][f'frame_timestamp_{camera}'] = f_dicts[-1]["f_ts"]
-                    break
-                # not in the last frame
-                sample_elapsed_time = ra[s_idx]['timestamp'] - ra[sync_sample_start]['timestamp']
-                dist_to_cur_frame = abs(f_dicts[cur_f]["f_elapsed_time"] - sample_elapsed_time)
-                dist_to_nxt_frame = abs(f_dicts[cur_f+1]["f_elapsed_time"] - sample_elapsed_time)
-                if dist_to_cur_frame > dist_to_nxt_frame:
+                # choose closer of current or next frame
+                cur_dist = abs(f_dicts[cur_f]["f_elapsed_time"] - sample_elapsed_time)
+                nxt_dist = abs(f_dicts[cur_f + 1]["f_elapsed_time"] - sample_elapsed_time)
+                if nxt_dist < cur_dist:
                     cur_f += 1
-                ra[s_idx][f'frame_{camera}'] = f_dicts[cur_f]["global_frame_idx"]
-                ra[s_idx][f'frame_timestamp_{camera}'] = f_dicts[cur_f]["f_ts"]
-    return sync_missing, "good", ra
+                frame_data = f_dicts[cur_f]
+            ra[s_idx][f'frame_{camera}'] = frame_data["global_frame_idx"]
+            ra[s_idx][f'frame_timestamp_{camera}'] = frame_data["f_ts"]
+
+    # --- Extrapolate for things outside of the sync pulse ---
+    samples_per_frame = 1000 / fps
+    timestamp_per_sample = 1 / rung_sampling_Hz
+    good_sync = [t for t in sample_count_sync if t[0] > 0 and t[1] > 0]
+    head_sync = good_sync[0] if good_sync else None
+    tail_sync = good_sync[-1] if good_sync else None
+
+    # --- Extrapolate AFTER last sync ---
+    last_sample_idx, last_frame_idx = tail_sync
+    last_frame_idx -= frame_idx_start
+    last_frame_ts = float(ts_df[last_frame_idx][0])
+    for s_idx in range(last_sample_idx + 1, len(ra)):
+        sample_offset = s_idx - last_sample_idx
+        extrapolated_frame_idx = int(round(last_frame_idx + sample_offset / samples_per_frame))
+        extrapolated_frame_idx = min(extrapolated_frame_idx, len(ts_df) - 1)
+        extrapolated_ts = last_frame_ts + sample_offset * timestamp_per_sample
+        ra[s_idx][f'frame_{camera}'] = extrapolated_frame_idx + frame_idx_start
+        ra[s_idx][f'frame_timestamp_{camera}'] = float(ts_df[extrapolated_frame_idx][0])
+
+    # --- Extrapolate BEFORE first sync ---
+    first_sample_idx, first_frame_idx = head_sync
+    first_frame_idx -= frame_idx_start
+    first_frame_ts = float(ts_df[first_frame_idx][0])
+    for s_idx in range(first_sample_idx - 1, -1, -1):
+        sample_offset = first_sample_idx - s_idx
+        extrapolated_frame_idx = int(round(first_frame_idx - sample_offset / samples_per_frame))
+        extrapolated_frame_idx = max(extrapolated_frame_idx, 0)
+        extrapolated_ts = first_frame_ts - sample_offset * timestamp_per_sample
+        ra[s_idx][f'frame_{camera}'] = extrapolated_frame_idx + frame_idx_start
+        ra[s_idx][f'frame_timestamp_{camera}'] = float(ts_df[extrapolated_frame_idx][0])
+
+    return sync_missing_indices, "good", ra
 
 def get_frame_completion(video_timestamp_files, fps):
     assert len(video_timestamp_files) > 1, "Error: The list: video_timestamp_files must contain at least two files."
@@ -416,40 +478,37 @@ def get_ecube_sync(ecbue_files, sync_pulse_channel = 3):
     ecube_sync = [(start, round((stop - start) / fs * 2) / 2) for start, stop in sync_start_stop]
     return ecube_sync, file_starts
 
-def align_to_ecube(rungTouch_arr, ecube_files, ecube_sync_channel):
-    sync_missing, sm_error_code = -51, -33
-    rung_sync = get_sync_start_duration(rungTouch_arr, 1000, sync_col=2)
+def align_to_ecube(rungTouch_arr, ecube_files, ecube_sync_channel,
+                   sm_error_code = -33):
+    sync_missing_indices = []
+    rung_sync = get_sync_start_duration(rungTouch_arr, rung_sampling_Hz, sync_col=rung_csv_sync_col)
     ecube_sync, file_starts = get_ecube_sync(ecube_files, sync_pulse_channel = ecube_sync_channel)
     if len(rung_sync) > len(ecube_sync):
-        print(f'''I assume len(rung_sync) < len(ecube_sync), but
-            got {len(rung_sync)} and {len(ecube_sync)}, failed''')
-        return sync_missing, "more_rung_sync_than_vid_sync", rungTouch_arr
+        print(f'Assume len(rung_sync) < len(ecube_sync), but got: {len(rung_sync)} and {len(ecube_sync)}, failed')
+        return sync_missing_indices, "more_rung_sync_than_ecube_sync", rungTouch_arr
 
     aligned_r_sync, aligned_e_sync, dp_score, trace = align_pulses_DP(rung_sync, ecube_sync)
     offset, aligned_r_sync, aligned_e_sync = remove_leading_gaps(aligned_r_sync, aligned_e_sync)
 
-    sync_missing = [i for i, x in enumerate(aligned_e_sync) if x == -1]
+    sync_missing_indices = [i for i, x in enumerate(aligned_e_sync) if x == -1]
+
     # min_diff measure the error of the optimal DP alignment solution
     min_diff = sum([abs(aligned_r_sync[i] - aligned_e_sync[i]) for i in range(len(aligned_r_sync))])
-    aligned_ecube_sync = ecube_sync[offset: offset+len(aligned_r_sync)-len(sync_missing)]
+    aligned_ecube_sync = ecube_sync[offset: offset+len(aligned_r_sync)-len(sync_missing_indices)]
     
-    if sync_missing:
-        print(f"ecube sync missing at {sync_missing}, fixing it. Fixed alignment (rung sync followed by video sync):")
-        for idx in sync_missing:
+    if sync_missing_indices:
+        print(f"ecube sync missing at {sync_missing_indices}, fixing it. Fixed alignment (rung sync followed by video sync):")
+        for idx in sync_missing_indices:
             aligned_ecube_sync.insert(idx, (sm_error_code, -3)) # (-33, -3) is a placeholder sync pulse
         print(aligned_r_sync)
         print(aligned_e_sync)
 
     if min_diff > 200 or (len(aligned_r_sync) != len(aligned_ecube_sync)):
-        print(f"The error in sync is too great: {min_diff}, giving up. Here is ecube sync:")
-        print(ecube_sync)
-        print("aligned vid sync")
-        print(aligned_e_sync)
-        print("here is rung sync")
-        print(rung_sync)
-        print("aligned rung sync")
-        print(aligned_e_sync)
-        return sync_missing, "sync_error_too_great", rungTouch_arr
+        print(f"The error in sync is too great: {min_diff}, giving up. Here is ecube sync: \n {ecube_sync}")
+        print("aligned_e_sync ({len(aligned_e_sync)}): \n {aligned_e_sync}")
+        print("rung_sync ({len(rung_sync)}): \n {rung_sync}")
+        print("aligned_r_sync ({len(aligned_r_sync)}): \n {aligned_r_sync}")
+        return sync_missing_indices, "sync_error_too_great", rungTouch_arr
 
     # alignment of the sync pulse is good, adding it to rungTouch_arr
     rung_sync_idx = np.array([x[0] for x in rung_sync])
@@ -486,4 +545,4 @@ def align_to_ecube(rungTouch_arr, ecube_files, ecube_sync_channel):
     local_sample_indices = rung_ecube_samples - file_starts[file_indices]
     rungTouch_arr['ecube_file_idx'] = file_indices
     rungTouch_arr['ecube_local_sample_idx'] = local_sample_indices
-    return sync_missing, "good", rungTouch_arr
+    return sync_missing_indices, "good", rungTouch_arr

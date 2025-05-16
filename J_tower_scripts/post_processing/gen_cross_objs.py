@@ -73,7 +73,7 @@ def simple_get_valid_cross(rungTouch_arr, save_obj):
         cd={"middle_beam_broken" : [],
             "cross_duration" : (end - start)/rung_sampling_Hz,
             "cross_start" : start,
-            "cross_end" : end - 1}
+            "cross_end" : end}
         for middle_beam_break in save_obj["middle_beam_broken_interval"]:
             if is_intersect(c, middle_beam_break):
                 cd['middle_beam_broken'].append(middle_beam_break)

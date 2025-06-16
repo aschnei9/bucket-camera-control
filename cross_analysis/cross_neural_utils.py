@@ -18,6 +18,12 @@ def extract_timestamp(filename):
         return datetime.datetime.strptime(match.group(1), "%Y-%m-%d_%H-%M-%S")
     return None
 
+def bin_file_start(bin_file):
+    with open(bin_file, 'rb') as f:
+        headstg_ecube_time = np.frombuffer(f.read(8), dtype=np.uint64, count=1)[0]
+        ecube_start_time = datetime.datetime.fromtimestamp(headstg_ecube_time / 1e9)
+    return ecube_start_time
+
 def find_closest_headstages_file(digitalpanel_path, max_diff_seconds=30, verbose = False):
     base_dir = Path(digitalpanel_path).parent
     digital_time = extract_timestamp(digitalpanel_path)  # Now safe
@@ -37,7 +43,7 @@ def find_closest_headstages_file(digitalpanel_path, max_diff_seconds=30, verbose
                 if verbose: print("Matched file:", f.name)
                 with open(f, 'rb') as headstg:
                     headstg_ecube_time = np.frombuffer(headstg.read(8), dtype=np.uint64, count=1)[0]
-                num_samples_offset = (headstg_ecube_time - digital_ecube_time) * fs / 1e9
+                num_samples_offset = (np.int64(headstg_ecube_time) - np.int64(digital_ecube_time)) * fs / 1e9
                 last_file = str(headstage_files[i-1])
                 return last_file, str(f), num_samples_offset
 

@@ -6,8 +6,8 @@ root = "/hlabhome/jimmy.zhong/als_ladder/cross_analysis"
 
 ve = "vertical exploration"
 ss = "stall and sniff"
-sub_category = ["mix", ss, ve, "stretch", "walk", "trot", "bound"] # "gallop", 
-big_category = ["mix", ss, ve, "stretch", "purposeful"]
+sub_category = ["mix", "uturn", ve, ss, "stretch", "bound", "trot", "walk"] # "gallop", 
+big_category = ["mix", "uturn", ve, ss, "stretch", "purposeful"]
 tmp_big = [x for x in big_category if x != 'mix'] 
 tmp_sub = [x for x in sub_category if x != 'mix']
 
@@ -19,13 +19,13 @@ flip_map_subtype = {v: k for k, v in numeric_map_subtype.items()}
 feature_list = ["max_touch_time", "touch_mean", "touch_covariance", "last_duration", "last_touch_prop", # "reg_mse", 
                 "num_of_touches", "num_of_rung_touch", "num_of_rung_matched", 'touch_density', # 'rung_touch_ratio',
                 "bound_score", "prop2_over_prop3", "min_AHLP", "max_AFLP",
-                "last_touch_prop", "last_duration",
+                "last_touch_prop", "last_duration", "is_uturn",
                 "2_touch_time", "3_touch_time", "4_touch_time", # "1_touch_time", 
                 "2_touch_prop", "3_touch_prop", "4_touch_prop", # "1_touch_prop", 
                 "consistent_two_touch_ms", # params from long 2-rung touch, "consistent_two_touch_prop", 
                 "rung_match_time", "rung_match_prop", "onladder_duration", "speed_mean", "speed_std", "speed_consistency", "speed_below_quarter"]
 
-non_feature = ["animal", "rungTouch_obj_start", "cross_start", "is_uturn"] # "left_side_offset", "right_side_offset" left out
+non_feature = ["animal", "rungTouch_obj_start", "cross_start"] # "left_side_offset", "right_side_offset" left out
 
 def read_all_labels(animals, verbose = 1, end_key_word = "", include_uturn=False):
     if include_uturn:

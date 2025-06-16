@@ -242,6 +242,7 @@ def align_pulses_DP(rung_sync, video_sync, gap_open=10, gap_extend=10, match_rew
     return aligned_r_sync, aligned_v_sync, dp[n][m], trace
 
 def remove_leading_gaps(aligned_r_sync, aligned_v_sync):
+    idx = 0
     # Find the first index where aligned_r_sync is not -1
     for idx, rung in enumerate(aligned_r_sync):
         if rung != -1:

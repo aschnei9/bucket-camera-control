@@ -578,6 +578,8 @@ def cross_processing(cd, category_dict, subtype_dict, obj, animal, objs_loc, ver
             windows_path = path.replace("/media", "\\\\172.21.115.85").replace("/", "\\")
             cd[cam] = windows_path
         else:
+            if verbose:
+                print(path)
             cd[cam] = "no video"
     on_ladder = overlap_merging(flatten(cd["touch_interval_0x5A"] + cd["touch_interval_0x5B"]))
     if not on_ladder:
@@ -601,7 +603,7 @@ def cross_processing(cd, category_dict, subtype_dict, obj, animal, objs_loc, ver
             print("direction is Jimmy confused")
         return
     cd["unmixed_touch_0x5A"], cd["unmixed_touch_0x5B"] = unmix_and_anneal_touch(cd)
-    cd["is_uturn"] = ("uturn" in cd["direction"])
+    cd["is_uturn"] = 1 if "uturn" in cd["direction"] else 0
     durations_A = [x[1] - x[0] for x in flatten(cd["unmixed_touch_0x5A"])]
     durations_B = [x[1] - x[0] for x in flatten(cd["unmixed_touch_0x5B"])]
     all_touches = flatten(cd["unmixed_touch_0x5A"] + cd["unmixed_touch_0x5B"])

@@ -13,15 +13,15 @@ os.environ['MKL_NUM_THREADS'] = NCPU
 os.environ['NUMEXPR_NUM_THREADS'] = NCPU
 os.environ['OMP_NUM_THREADS'] = NCPU
 
-base = "/media/bs006r"
+base = "/media/bs005r"
 cage1_animal = "test1"
 cage2_animal = "test2"
 cage3_animal = "test3"
 cage4_animal = "test4"
 cage5_animal = "empty"
-cage6_animal = "RCC00042Ladder"
+cage6_animal = "RCC00045Ladder"
 
-animals = [cage1_animal, cage2_animal, cage3_animal, cage4_animal]
+animals = [cage6_animal]
 
 device_dict = {
     f'{cage1_animal}-ladder' : 'cage1-ladder@10.225.179.164', # cage1
@@ -51,7 +51,7 @@ def get_recent_files(folder_path):
         file_path = os.path.join(folder_path, filename)
         if os.path.isfile(file_path):
             file_mod_time = os.path.getmtime(file_path)
-            if 7 * 60 <= start_time - file_mod_time <= 4.5 * 60 * 60: # last hour
+            if 7 * 60 <= start_time - file_mod_time <= 1 * 60 * 60: # last hour
                 new_files.append(filename)
     new_files = np.sort(new_files)
     return new_files
@@ -80,8 +80,8 @@ def main():
                 else:
                     done_list.append(last_digital_f)
                 print(last_digital_f)
-                if animal == "RCC00042Ladder":
-                    ecube_loc = "/media/bs006r/RCC00042_43/RCC00042_L1_W2_2025-06-04_10-28-21"
+                if animal == "RCC00045Ladder":
+                    ecube_loc = "/media/bs006r/RCC45_46_47_record/RCC00045_L4_W2_2025-06-22_17-08-01"
                     ecube_sync_channel = 2
                     print("doing ecube")
                 else:

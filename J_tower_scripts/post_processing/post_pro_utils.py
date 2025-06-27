@@ -139,10 +139,12 @@ def get_rungTouch_interval(decimal_list, start_time = 0):
     # first, revert the decimal representation of 10 rung touch back to binary
     # It's a 10 rung * number of samples 2D list
     recovered_touch = np.zeros((num_rungs, len(decimal_list)))
+    binary_rep = "0000000000" # a constant copy to handle touch==-1 (sampling too slow).
     for i, touch in enumerate(decimal_list):
-        if touch > (2 ** num_rungs + 1): # at the beginning of each recording, the SDA communication gives out big numbers, ignore it
-            continue
-        binary_rep = f'{touch:0{num_rungs}b}'
+        # at the beginning of each recording, the SDA communication gives out big numbers, ignore it
+        # Note, because decimal_list is np.uint16 (unsigned integer), -1 is actually 65535
+        if touch < (2 ** num_rungs + 1):
+            binary_rep = f'{touch:0{num_rungs}b}'
         for j in range(num_rungs):
             if binary_rep[num_rungs - j - 1] == '1': # 0000000001 means rung 1 was touch, need to revert it
                 recovered_touch[j][i] = 1
@@ -364,28 +366,34 @@ def align_to_videos(ra, timestamps_files_times, camera,
     tail_sync = good_sync[-1] if good_sync else None
 
     # --- Extrapolate AFTER last sync ---
-    last_sample_idx, last_frame_idx = tail_sync
-    last_frame_idx -= frame_idx_start
-    last_frame_ts = float(ts_df[last_frame_idx][0])
-    for s_idx in range(last_sample_idx + 1, len(ra)):
-        sample_offset = s_idx - last_sample_idx
-        extrapolated_frame_idx = int(round(last_frame_idx + sample_offset / samples_per_frame))
-        extrapolated_frame_idx = min(extrapolated_frame_idx, len(ts_df) - 1)
-        extrapolated_ts = last_frame_ts + sample_offset * timestamp_per_sample
-        ra[s_idx][f'frame_{camera}'] = extrapolated_frame_idx + frame_idx_start
-        ra[s_idx][f'frame_timestamp_{camera}'] = float(ts_df[extrapolated_frame_idx][0])
+    if tail_sync:
+        last_sample_idx, last_frame_idx = tail_sync
+        last_frame_idx -= frame_idx_start
+        last_frame_ts = float(ts_df[last_frame_idx][0])
+        for s_idx in range(last_sample_idx + 1, len(ra)):
+            sample_offset = s_idx - last_sample_idx
+            extrapolated_frame_idx = int(round(last_frame_idx + sample_offset / samples_per_frame))
+            extrapolated_frame_idx = min(extrapolated_frame_idx, len(ts_df) - 1)
+            extrapolated_ts = last_frame_ts + sample_offset * timestamp_per_sample
+            ra[s_idx][f'frame_{camera}'] = extrapolated_frame_idx + frame_idx_start
+            ra[s_idx][f'frame_timestamp_{camera}'] = float(ts_df[extrapolated_frame_idx][0])
+    else:
+        print("No tail_sync, something is wrong")
 
     # --- Extrapolate BEFORE first sync ---
-    first_sample_idx, first_frame_idx = head_sync
-    first_frame_idx -= frame_idx_start
-    first_frame_ts = float(ts_df[first_frame_idx][0])
-    for s_idx in range(first_sample_idx - 1, -1, -1):
-        sample_offset = first_sample_idx - s_idx
-        extrapolated_frame_idx = int(round(first_frame_idx - sample_offset / samples_per_frame))
-        extrapolated_frame_idx = max(extrapolated_frame_idx, 0)
-        extrapolated_ts = first_frame_ts - sample_offset * timestamp_per_sample
-        ra[s_idx][f'frame_{camera}'] = extrapolated_frame_idx + frame_idx_start
-        ra[s_idx][f'frame_timestamp_{camera}'] = float(ts_df[extrapolated_frame_idx][0])
+    if head_sync:
+        first_sample_idx, first_frame_idx = head_sync
+        first_frame_idx -= frame_idx_start
+        first_frame_ts = float(ts_df[first_frame_idx][0])
+        for s_idx in range(first_sample_idx - 1, -1, -1):
+            sample_offset = first_sample_idx - s_idx
+            extrapolated_frame_idx = int(round(first_frame_idx - sample_offset / samples_per_frame))
+            extrapolated_frame_idx = max(extrapolated_frame_idx, 0)
+            extrapolated_ts = first_frame_ts - sample_offset * timestamp_per_sample
+            ra[s_idx][f'frame_{camera}'] = extrapolated_frame_idx + frame_idx_start
+            ra[s_idx][f'frame_timestamp_{camera}'] = float(ts_df[extrapolated_frame_idx][0])
+    else:
+        print("No head_sync, something is wrong")
 
     return sync_missing_indices, "good", ra
 

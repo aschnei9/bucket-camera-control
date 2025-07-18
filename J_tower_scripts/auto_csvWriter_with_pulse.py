@@ -19,7 +19,7 @@ if "cage5" in get_hostname():
 start_pin = 20
 
 face_addr, face_bus = 0x5B, 1
-back_addr, back_bus = 0x5A, 2
+back_addr, back_bus = 0x5A, 1 # 2 if there are 2 physical SDA/SCL cables coming into raspberry pi (used in ephys recording cages)
 
 try:
     if len(sys.argv) < 3:

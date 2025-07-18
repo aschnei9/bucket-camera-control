@@ -29,7 +29,7 @@ device_dict = {
     f'{cage1_animal}-camera2' : 'cage1-camera2@10.225.179.169',
     f'{cage2_animal}-ladder' : 'cage2-ladder@10.225.179.132', # cage2
     f'{cage2_animal}-camera1' : 'cage2-camera1@10.225.179.133',
-    f'{cage2_animal}-camera2' : 'cage2-camera2@10.225.179.65',
+    f'{cage2_animal}-camera2' : 'cage2-camera2@10.225.179.100',
     f'{cage3_animal}-ladder' : 'cage3-ladder@10.225.179.135', # cage3
     f'{cage3_animal}-camera1' : 'cage3-camera1@10.225.179.193',
     f'{cage3_animal}-camera2' : 'cage3-camera2@10.225.179.69',

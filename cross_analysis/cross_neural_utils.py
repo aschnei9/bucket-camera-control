@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 import re
 from pathlib import Path
 fs = 25000
+rung_sampling_Hz = 1000
 
 def extract_timestamp(filename):
     """Extract datetime object from a base filename like *_2025-05-01_07-48-22.bin"""
@@ -261,3 +262,173 @@ def locate_sorted_neurons(ecube_headstage_file, in_file_sample_idx,
         print(f"Success! {Path(ecube_headstage_file).name} at sample {in_file_sample_idx} is => {ts} in {short_file}")
     cache_dict["query_timestamp"] = ts
     return cache_dict
+
+def get_vanguard_touches(cd, min_touch_duration=80, sampling_rate=rung_sampling_Hz):
+    """
+    Identifies the earliest left and right forelimb touches (vanguard) during a forward crossing.
+
+    Parameters:
+    -----------
+    cd : dict
+        Rung touch object for a single cross
+    min_touch_duration : int
+        Minimum duration of a valid touch (in samples)
+    sampling_rate : float
+        Sampling rate of rung touch data (e.g., 1000 Hz)
+
+    Returns:
+    --------
+    l_hand_touches : list of (raw_start_sample, ecube_timestamp_sec, rungNum)
+    r_hand_touches : list of (raw_start_sample, ecube_timestamp_sec, rungNum)
+    """
+    ecube_start_sec = cd['sorted_neurons'][0]["start_in_sorted_obj"]
+    l_hand_touches, r_hand_touches = [], []
+    cur_rung = -1
+
+    for side in ["A", "B"]:
+        cur_rung = -1
+        for rungNum, touches in enumerate(cd[f"unmixed_touch_0x5{side}"]):
+            for touch in touches:
+                start, end = touch # in touch_digital.csv sample index
+                if (end - start) < min_touch_duration:
+                    continue
+                if rungNum <= cur_rung:
+                    continue  # only advance forward on one side
+                cur_rung = rungNum
+                offset_sec = (start - cd["cross_start"]) / sampling_rate
+                timestamp = ecube_start_sec + offset_sec
+                touch_info = (start, timestamp, rungNum)
+                if side == "A":
+                    l_hand_touches.append(touch_info)
+                elif side == "B":
+                    r_hand_touches.append(touch_info)
+                else:
+                    raise ValueError(f"Unexpected side '{side}'; expected 'A' or 'B'")
+
+    return l_hand_touches, r_hand_touches
+
+'''
+Below are the functions for neuron tracking.
+Taken and modified from Kiran's code (the musclebeachtool track_blocks() gives a lot of repeative matching, e.g.: neuron 1 and neuron 2 in block 1 both tracked to neuron 1 in block2, which is obviously wrong).
+'''
+from scipy.optimize import linear_sum_assignment
+
+def extract_waveform_matrix(neurons, maxqual):
+    return np.asarray([
+        np.append(np.mean(n.wf_b, axis=1), [int(n.peak_channel), int(n.clust_idx)])
+        for n in neurons if int(n.quality) <= maxqual
+    ]).T
+
+def find_matching_pairs(wf_e, wf_b, ch_grp_size, corr_fact):
+    dist_matrix = np.zeros((wf_b.shape[1], wf_e.shape[1]))
+    for j in range(wf_b.shape[1]):
+        for i in range(wf_e.shape[1]):
+            ch_i = wf_e[-2, i]
+            dist_matrix[j, i] = euclidean_distance_remove_metadata(
+                wf_e[:, i], wf_b[:, j],
+                np.arange(ch_i - (ch_i % ch_grp_size),
+                          ch_i + (ch_grp_size - (ch_i % ch_grp_size))),
+                corr_fact=corr_fact)
+    row_ind, col_ind = linear_sum_assignment(dist_matrix)
+    matched_distances = dist_matrix[row_ind, col_ind]
+    return (row_ind, col_ind), matched_distances, dist_matrix
+
+def match_clusters_and_plot(neurons1, neurons2, K, V, fl, fl_idx):
+    plt.figure(fl_idx + 1, figsize=(20, 20))
+    key_order = []
+    for ind, (k, v) in enumerate(zip(K, V)):
+        plt.subplot(int(np.ceil(np.sqrt(len(K)))),
+                    int(np.ceil(np.sqrt(len(K)))), ind + 1)
+        c1 = next(cell for cell in neurons1 if cell.clust_idx == int(k))
+        c2 = next(cell for cell in neurons2 if cell.clust_idx == int(v))
+        plt.plot(c1.waveform)
+        plt.plot(c2.waveform, label=f"c {c1.peak_channel} {c2.peak_channel}\n"
+                                     f"i {c1.clust_idx} {c2.clust_idx}\n"
+                                     f"q {c1.quality} {c2.quality}")
+        key_order.append([c1.clust_idx, c2.clust_idx, str(fl[fl_idx+1])])
+        plt.legend(frameon=False, loc='best', prop={'size': 6, 'weight': 'bold'})
+        plt.xticks([])
+        plt.xlabel("")
+    return key_order
+
+def euclidean_distance_remove_metadata(row1, row2, ch, corr_fact):
+    """
+    Calculate distance between row1 and row2, only if correlation is high enough
+    and if row2's peak channel is in the neighborhood of row1's.
+
+    Parameters
+    ----------
+    row1, row2 : waveform vectors with appended [peak_channel, clust_idx]
+    ch : list of valid channel indices (e.g., for spatial neighborhood)
+    corr_fact : required minimum correlation to consider a match
+
+    Returns
+    -------
+    float : Euclidean distance or large penalty value
+    """
+    waveform1 = row1[:-2]
+    waveform2 = row2[:-2]
+    peak_ch2 = int(row2[-2])
+    if np.corrcoef(waveform1, waveform2)[0, 1] > corr_fact and (ch is None or peak_ch2 in ch):
+        return np.linalg.norm(waveform1 - waveform2)
+    else:
+        return 1e8  # large penalty
+    
+def jimmy_track_blocks(fl, ch_grp_size=4, maxqual=3, corr_fact=0.95, max_dist = 300,
+                       verbose=1, lsaveneuron=0, lsavefig=0):
+    '''
+    Match neurons between consecutive blocks using waveform similarity and
+    Hungarian algorithm to avoid duplicate matches.
+    '''
+
+    if lsavefig:
+        plt.rcParams.update({'font.size': 4})
+        plt.rcParams['axes.spines.left'] = False
+        plt.rcParams['axes.spines.right'] = False
+        plt.rcParams['axes.spines.top'] = False
+        plt.rcParams['axes.spines.bottom'] = False
+
+    track_list = []
+    if verbose > 1:
+        print("File list ", fl)
+
+    for fl_idx in range(len(fl) - 1):
+        if verbose:
+            print("Loading neurons and extracting waveform matrix")
+        neurons1 = np.load(fl[fl_idx], allow_pickle=True)
+        neurons2 = np.load(fl[fl_idx + 1], allow_pickle=True)
+        wf_e = extract_waveform_matrix(neurons1, maxqual)
+        wf_b = extract_waveform_matrix(neurons2, maxqual)
+
+        (row_ind, col_ind), matched_distances, dist_matrix = find_matching_pairs(wf_e, wf_b, ch_grp_size, corr_fact)
+        valid = matched_distances < max_dist
+        
+        # Only keep acceptable matches
+        row_ind = row_ind[valid]
+        col_ind = col_ind[valid]
+        
+        K = wf_e[-1, col_ind].astype(int)
+        V = wf_b[-1, row_ind].astype(int)
+
+        if verbose:
+            print("Keys")
+            print(K)
+            print(V)
+
+        track_list.append(K)
+        track_list.append(V)
+        key_order = match_clusters_and_plot(neurons1, neurons2, K, V, fl, fl_idx)
+        for neuron in neurons1:
+            for k in key_order:
+                if int(neuron.clust_idx) == int(k[0]):
+                    neuron.key = k
+        if lsaveneuron:
+            np.save(os.path.splitext(fl[fl_idx])[0] + "lss_withkeys.npy", neurons1)
+        if lsavefig:
+            plt.savefig(os.path.splitext(fl[fl_idx])[0] + "lss_withkeys.png", pad_inches=-1)
+
+    if not lsavefig:
+        plt.show()
+    plt.clf()
+    plt.close('all')
+    return track_list

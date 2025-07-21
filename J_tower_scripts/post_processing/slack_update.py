@@ -19,9 +19,10 @@ cage2_animal = "test2"
 cage3_animal = "test3"
 cage4_animal = "test4"
 cage5_animal = "empty"
-cage6_animal = "RCC00045Ladder"
+cage6_animal = "RCC00052Ladder"
 
 animals = [cage6_animal]
+ecube_record_animals = [cage6_animal]
 
 device_dict = {
     f'{cage1_animal}-ladder' : 'cage1-ladder@10.225.179.164', # cage1
@@ -51,7 +52,7 @@ def get_recent_files(folder_path):
         file_path = os.path.join(folder_path, filename)
         if os.path.isfile(file_path):
             file_mod_time = os.path.getmtime(file_path)
-            if 7 * 60 <= start_time - file_mod_time <= 1 * 60 * 60: # last hour
+            if 7 * 60 <= start_time - file_mod_time <= 5 * 60 * 60: # last hour
                 new_files.append(filename)
     new_files = np.sort(new_files)
     return new_files
@@ -80,14 +81,11 @@ def main():
                 else:
                     done_list.append(last_digital_f)
                 print(last_digital_f)
-                if animal == "RCC00045Ladder":
-                    ecube_loc = "/media/bs006r/RCC45_46_47_record/RCC00045_L4_W2_2025-06-22_17-08-01"
-                    ecube_sync_channel = 2
+                if animal in ecube_record_animals:
+                    ecube_loc = input(f"Enter the full path for the ecube recording for {animal}: ") # /media/bs006r/RCC47_52_53_record/RCC00052_L4_W2_2025-07-21_09-19-20
+                    ecube_sync_channel = input(f"Enter the ecube sync pulse port for {animal}: ")
+                    ecube_sync_channel = int(ecube_sync_channel)
                     print("doing ecube")
-                else:
-                    ecube_loc = None
-                    ecube_sync_channel = None
-                    print("not doing ecube")
                 obj_fname, cross_obj = generate_cross_obj(f"{digi_folder}/{last_digital_f}", base,
                                                           animal, ecube_loc, ecube_sync_channel)
                 valid_crosses = cross_obj['valid_crosses']
@@ -124,3 +122,4 @@ while True:
     print(msg)
     print(f"sleeping for {time_to_sleep}s")
     time.sleep(time_to_sleep)
+

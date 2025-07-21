@@ -608,13 +608,14 @@ def cross_processing(cd, category_dict, subtype_dict, obj, animal, objs_loc, ver
     durations_B = [x[1] - x[0] for x in flatten(cd["unmixed_touch_0x5B"])]
     all_touches = flatten(cd["unmixed_touch_0x5A"] + cd["unmixed_touch_0x5B"])
     cd["num_of_touches"] = len(all_touches)
-    if len(all_touches) < 4:
+    cd["max_touch_time"] = max(durations_A + durations_B)
+    if cd["max_touch_time"] > cross_duration * 0.95:
+        print(cd["unmixed_touch_0x5A"], cd["unmixed_touch_0x5B"])
+        print(f"One touch is almost as long as the cross duration {cross_duration}, skipping")
         return
-    cd["max_touch_time"] = max([x[1] - x[0] for x in all_touches])
     last_touch = max(  all_touches, key=lambda x: x[1] + (0.005 * (x[1] - x[0]))  ) # tie breaker at the end
     cd["last_duration"] = last_touch[1] - last_touch[0]
     cd["last_touch_prop"] = cd["last_duration"] / cross_duration
-
     cd["touch_mean"] = round(statistics.mean(durations_A + durations_B), 3)
     cd["touch_covariance"] = round(np.std([x/cd["touch_mean"] for x in durations_A + durations_B]), 3)
     min_touch_eachSide = min(non_empty_list_count(cd["touch_interval_0x5A"]), non_empty_list_count(cd["touch_interval_0x5B"]))
@@ -624,10 +625,7 @@ def cross_processing(cd, category_dict, subtype_dict, obj, animal, objs_loc, ver
         return
     cd["reg_mse"] = get_mse(cd)
 
-    # start calculating proportion when mouse is fully on the ladder 
-    # count_start = sorted(all_touches, key = lambda x: x[0])[2][0] - cd["cross_start"] # start at the 3rd touch (mouse fully on ladder)
-    # count_stop = sorted(all_touches, key = lambda x: x[1])[-3][1] - cd["cross_start"] # end when the 3rd touch from the last ends
-    count_arr = build_collapsed_touch_count_array(cd) # [count_start : count_stop]
+    count_arr = build_collapsed_touch_count_array(cd)
     for rungContact in [1,2,3,4]:
         touch_length = sum([x == rungContact for x in count_arr])
         cd[f"{rungContact}_touch_time"] = touch_length

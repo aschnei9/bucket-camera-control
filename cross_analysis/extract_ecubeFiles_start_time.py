@@ -89,7 +89,7 @@ def match_headstg_digital_greedy(df_head, df_digital, max_diff_seconds=60):
     return pd.DataFrame(matches)
 
 # Run extraction
-for animal in ["RCC00040", "RCC00041", "RCC00042", "RCC00043", "RCC00045"]:
+for animal in ["RCC00036"]: # ["RCC00040", "RCC00041", "RCC00042", "RCC00043", "RCC00045"]:
     search_loc = f"/media/bs00*r/{animal}"
     headstg_start_time = extract_start_times(headstg_prefix, search_loc)
     digital_start_time = extract_start_times(digital_prefix, search_loc)

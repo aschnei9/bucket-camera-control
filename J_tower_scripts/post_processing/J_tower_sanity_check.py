@@ -8,7 +8,7 @@ import pandas as pd
 from datetime import datetime
 import requests
 
-SLACK_WEBHOOK_URL = "https://hooks.slack.com/services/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"
+SLACK_WEBHOOK_URL = "https://hooks.slack.com/services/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"
 base = "/media/bs005r"
 animals = ["RCC00048", "RCC00049", "RCC00050", "RCC00051"]
 

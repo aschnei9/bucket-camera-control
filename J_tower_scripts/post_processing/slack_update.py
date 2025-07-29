@@ -19,10 +19,16 @@ cage2_animal = "test2"
 cage3_animal = "test3"
 cage4_animal = "test4"
 cage5_animal = "empty"
-cage6_animal = "RCC00052Ladder"
+cage6_animal = "RCC00053Ladder"
 
 animals = [cage6_animal]
-ecube_record_animals = [cage6_animal]
+ephys_animals = {cage6_animal: {}}
+
+for animal in ephys_animals:
+    ephys_loc = input(f"Enter the full path for the ecube recording for {animal}: ") # /media/bs006r/RCC47_52_53_record/RCC00052_L4_W2_2025-07-21_09-19-20
+    ephys_sync_channel = input(f"Enter the ephys sync pulse port for {animal}: ")
+    ephys_animals[animal]["ephys_loc"] = ephys_loc.strip()
+    ephys_animals[animal]["ephys_sync_channel"] = int(ephys_sync_channel)
 
 device_dict = {
     f'{cage1_animal}-ladder' : 'cage1-ladder@10.225.179.164', # cage1
@@ -52,7 +58,7 @@ def get_recent_files(folder_path):
         file_path = os.path.join(folder_path, filename)
         if os.path.isfile(file_path):
             file_mod_time = os.path.getmtime(file_path)
-            if 7 * 60 <= start_time - file_mod_time <= 5 * 60 * 60: # last hour
+            if 7 * 60 <= start_time - file_mod_time <= 4 * 60 * 60: # last hour
                 new_files.append(filename)
     new_files = np.sort(new_files)
     return new_files
@@ -81,13 +87,13 @@ def main():
                 else:
                     done_list.append(last_digital_f)
                 print(last_digital_f)
-                if animal in ecube_record_animals:
-                    ecube_loc = input(f"Enter the full path for the ecube recording for {animal}: ") # /media/bs006r/RCC47_52_53_record/RCC00052_L4_W2_2025-07-21_09-19-20
-                    ecube_sync_channel = input(f"Enter the ecube sync pulse port for {animal}: ")
-                    ecube_sync_channel = int(ecube_sync_channel)
-                    print("doing ecube")
-                obj_fname, cross_obj = generate_cross_obj(f"{digi_folder}/{last_digital_f}", base,
-                                                          animal, ecube_loc, ecube_sync_channel)
+                if animal in ephys_animals:
+                    print("doing ephys alignment")
+                    obj_fname, cross_obj = generate_cross_obj(f"{digi_folder}/{last_digital_f}", base, animal,
+                                                              ephys_animals[animal]["ephys_loc"],
+                                                              ephys_animals[animal]["ephys_sync_channel"])
+                else:
+                    obj_fname, cross_obj = generate_cross_objs(f"{digi_folder}/{last_digital_f}", base, animal)
                 valid_crosses = cross_obj['valid_crosses']
                 light_on = cross_obj['light_state_activate_seconds']
                 msg += f"{last_digital_f}, light activated for {light_on} seconds\n"

@@ -527,7 +527,7 @@ def align_to_ecube(rungTouch_arr, ecube_files, ecube_sync_channel,
     rung_ecube_samples = np.zeros(n_rung_samples)
     
     # --- Between sync points: interpolate ---
-    for i in range(len(rung_sync_idx) - 1):
+    for i in range(min(len(rung_sync_idx), len(ecube_sync_idx)) - 1):
         start_idx = rung_sync_idx[i]
         end_idx = rung_sync_idx[i + 1]
         ecube_start = ecube_sync_idx[i]

@@ -261,67 +261,20 @@ def get_rungNum_touch_v2(target_interval, rungTouch_intervals, side):
                     break
     return rungTouched, interval_touched
 
-def uturn_spliter(uturn_cross, verbose = 1, middle_rungs = [2,3,4,5,6,7]):
-    touched = overlap_merging(flatten(uturn_cross["touch_interval_0x5A"] + uturn_cross["touch_interval_0x5B"]))
-    num_rungs = len(uturn_cross["touch_interval_0x5A"])
+def uturn_spliter(cd, verbose = 1):
+    touched = overlap_merging(flatten(cd["touch_interval_0x5A"] + cd["touch_interval_0x5B"]))
+    num_rungs = len(cd["touch_interval_0x5A"])
     touched = [x for x in touched if x[1]- x[0] > 0.2 * rung_sampling_Hz]
     # no splitting
     if len(touched) == 1:
         if verbose > 1: print("exited first check")
-        return [uturn_cross]
+        return [cd]
     else:
         # uturns with interruption in the middle often means mouse goes under the rungs
-        if verbose > 0: print("u-turn with mouse going under rungs, situations are too complicated")
+        if verbose > 0:
+            print("u-turn with mouse going under rungs, situations are too complicated")
+            print(cd["cross_start"])
         return []
-    # # do not split if the break happen in the middle, mouse might goes under the rungs
-    # first_end = touched[0][1]
-    # second_start = touched[1][0]
-    # disappear_rung, reappear_rung = -1, -1
-    # for i in range(num_rungs):
-    #     touches = uturn_cross["touch_interval_0x5A"][i] + uturn_cross["touch_interval_0x5B"][i]
-    #     for t in touches:
-    #         if first_end == t[1]:
-    #             disappear_rung = i
-    #         if second_start == t[0]:
-    #             reappear_rung = i
-    # if (disappear_rung in middle_rungs) and (reappear_rung in middle_rungs):
-    #     if verbose: print("exited second check")
-    #     return [uturn_cross]
-    # # this is the case where the mouse cross fully and immediately come back
-    # return_list = []
-    # TI_A = uturn_cross["touch_interval_0x5A"]
-    # TI_B = uturn_cross["touch_interval_0x5B"]
-    # for start_end in touched:
-    #     copied_cd = copy.deepcopy(uturn_cross)
-    #     # don't do this, I need cross_start to find my video downstream. cross_processing() will take care of it
-    #     # copied_cd["cross_start"], copied_cd["cross_end"] = start_end
-    #     copied_cd["cross_duration"] = (start_end[1] - start_end[0])/rung_sampling_Hz
-    #     copied_cd["touch_interval_0x5A"] = []
-    #     copied_cd["touch_interval_0x5B"] = []
-    #     A_touch_num, B_touch_num = 0, 0
-    #     for i in range(num_rungs):
-    #         filtered_rung_A_touches = [x for x in TI_A[i] if is_intersect(x, start_end)]
-    #         filtered_rung_B_touches = [x for x in TI_B[i] if is_intersect(x, start_end)]
-    #         copied_cd["touch_interval_0x5A"].append(filtered_rung_A_touches)
-    #         copied_cd["touch_interval_0x5B"].append(filtered_rung_B_touches)
-    #         A_touch_num += (len(filtered_rung_A_touches) > 0)
-    #         B_touch_num += (len(filtered_rung_B_touches) > 0)
-    #     if min(A_touch_num, B_touch_num) < 3:
-    #         continue # weird cross, throw away
-    #     # direction of travel will be taken care of in cross_processing()
-    #     return_list.append(copied_cd)
-    # if len(return_list) > 1 and verbose:
-    #     print(f"splitting a uturn into {len(return_list)}")
-    # if len(return_list) > 2 and verbose:
-    #     if verbose: print("exited third check")
-    #     return []
-    #     print(touched)
-    #     for c in return_list:
-    #         print(c)
-    #     filled_arr, num_samples, num_rungs, tmin = gen_rungTouch_image_arr(TI_A, TI_B, 500)
-    #     gen_graph_less(filled_arr, num_samples, num_rungs, tmin, uturn_cross)
-    # if verbose: print("exited fourth check")
-    # return return_list
 
 def non_empty_list_count(list_of_list):
     return sum(1 for l in list_of_list if len(l) > 0)
@@ -565,7 +518,8 @@ def get_direction(cd, right_rungs = [5,6,7,8,9], left_rungs = [0,1,2,3,4]):
     else:
         return "jimmy_confused" 
 
-def cross_processing(cd, category_dict, subtype_dict, obj, animal, objs_loc, verbose = False):
+def cross_processing(cd, category_dict, subtype_dict, obj, animal, objs_loc,
+                     verbose = False, allow_interval = 2):
     cd.pop('frame_sample_dict_camera1', 'Key not found')
     cd.pop('frame_sample_dict_camera2', 'Key not found')
 
@@ -585,7 +539,7 @@ def cross_processing(cd, category_dict, subtype_dict, obj, animal, objs_loc, ver
     if not on_ladder:
         if verbose: print("no on_ladder time, throwing out")
         return
-    elif len(on_ladder) > 2:
+    elif len(on_ladder) > allow_interval:
         if verbose: print("situation too complicated, give up")
         return
     ls = max(on_ladder, key=lambda x: x[1] - x[0]) # ls: longest stay on the ladder

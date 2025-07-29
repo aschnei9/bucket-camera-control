@@ -50,7 +50,7 @@ def find_closest_headstages_file(digitalpanel_path, max_diff_seconds=30, verbose
                 return last_file, str(f), num_samples_offset
 
     print("No matching Headstages file found within", max_diff_seconds, "seconds.")
-    return None, None
+    return None, None, None
 
 def cse_helper(digi_file, sample_idx, max_file = 300 * fs): # cse: cross start, end
     last_file, headstg_file, sample_offset = find_closest_headstages_file(digi_file)

@@ -321,6 +321,10 @@ def generate_cross_obj(rungTouch_file, file_base, animal,
         valid_cross_dicts = simple_get_valid_cross(rungTouch_arr, save_obj)
     else:
         valid_cross_dicts = get_valid_crosses_range(rungTouch_arr, save_obj)
+
+    for cross_dict in valid_cross_dicts:
+        cross_dict['rungTouch_obj_start'] = start_str
+    
     for camera, side in zip(["camera1", "camera2"], ["videos_0x5B", "videos_0x5A"]):
         timestamps_files_times = find_video_timestamps(f"{root}/{camera}_video_timestamps", start_time)
         if timestamps_files_times:
@@ -331,8 +335,7 @@ def generate_cross_obj(rungTouch_file, file_base, animal,
             if align_status == "good":
                 frame_range = get_frame_file_range(save_obj[side])
                 save_obj[f"{side}_expected_frames"], save_obj[f"{side}_record_frames"] = get_frame_completion(save_obj[side], fps)
-                for cross_dict in valid_cross_dicts:
-                    cross_dict['rungTouch_obj_start'] = start_str
+                for cross_dict in valid_cross_dicts: 
                     cross_dict = fill_video_attribute(camera, frame_range, cross_dict, rungTouch_arr)
             else:
                 print(f"video alignment not good, don't cut for {camera}")

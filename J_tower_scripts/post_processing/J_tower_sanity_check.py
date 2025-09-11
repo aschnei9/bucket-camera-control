@@ -10,7 +10,7 @@ import requests
 
 SLACK_WEBHOOK_URL = "https://hooks.slack.com/services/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"
 base = "/media/bs005r"
-animals = ["RCC00048", "RCC00049", "RCC00050", "RCC00051"]
+animals = ["RCC00049", "RCC00050", "RCC00051"]
 
 def send_touch_update_to_slack(animal, touch_5A, touch_5B, all_touched, num_files, start_time, end_time, missing_files_warning=False):
     msg_lines = [

@@ -263,7 +263,10 @@ def align_to_videos(ra, timestamps_files_times, camera,
     ts_df = []
     for file_time in timestamps_files_times:
         ts_df += read_csv(file_time[0])[1:]
-    
+   
+    if len(ts_df) == 0:
+        return sync_missing_indices, "video_frame_empty", ra
+
     try:
         frame_idx_start = int(ts_df[0][2])
     except ValueError:

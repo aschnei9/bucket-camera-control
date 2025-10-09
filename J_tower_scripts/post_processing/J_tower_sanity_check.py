@@ -8,9 +8,9 @@ import pandas as pd
 from datetime import datetime
 import requests
 
-SLACK_WEBHOOK_URL = "https://hooks.slack.com/services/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"
+SLACK_WEBHOOK_URL = "https://hooks.slack.com/services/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"
 base = "/media/bs005r"
-animals = ["RCC00049", "RCC00050", "RCC00051"]
+animals = ["RCC00072", "RCC00073", "RCC00074", "RCC00075"]
 
 def send_touch_update_to_slack(animal, touch_5A, touch_5B, all_touched, num_files, start_time, end_time, missing_files_warning=False):
     msg_lines = [
@@ -127,6 +127,7 @@ def count_crosses_from_beam_state(df):
 
 sleep_hours = 4
 sleep_seconds = sleep_hours * 3600
+
 while True:
     time.sleep(sleep_seconds)
     for animal in animals:

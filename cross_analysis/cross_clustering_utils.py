@@ -418,9 +418,10 @@ def calculate_side_offset(cross_dict):
     return baseA_offset, baseB_offset
 
 def gen_graph_less(filled_arr, num_samples, num_rungs, tmin, cd, buffer = 500,
-                   fig_size = [4,4], show_right_end = False,
+                   fig_size = [4,4], show_right_end = False, ax = None, has_legend = True,
                    labs = ['A side', 'B side'], shade_thsd = False):
-    fig, ax = plt.subplots(ncols=1, nrows=1, figsize = fig_size)
+    if ax is None:
+        fig, ax = plt.subplots(figsize=fig_size)
     ax.set_xlim(0, num_samples)
     ax.set_ylim(-1, 10)
     ax.set_yticks(range(0, 10))  # Include every number from 1 to 10
@@ -457,12 +458,12 @@ def gen_graph_less(filled_arr, num_samples, num_rungs, tmin, cd, buffer = 500,
                              facecolor='gray', alpha=0.3)
             ax.add_patch(rect)
             # ax.axvspan(start, end, color='gray', alpha=0.3)
-    ax.legend(handles, labels, loc='center left', bbox_to_anchor=(1, 0.5), frameon=False)
+    if has_legend:
+        ax.legend(handles, labels, loc='center left', bbox_to_anchor=(1, 0.5), frameon=False)
     sns.despine()
-    plt.tick_params(axis='both', which='major', labelsize=12)
-    plt.tight_layout()
+    ax.tick_params(axis='both', which='major', labelsize=12)
 
-def inspect_cross_less(all_crosses, idx, data = "unmixed_touch",
+def inspect_cross_less(all_crosses, idx, data = "unmixed_touch", ax = None, has_legend = True,
                        shade_thsd = False, fig_size = [4,4], buffer = 500):
     '''
     Visual mouse crosses, "data" variable can only be "unmixed_touch" or "touch_interval"
@@ -474,10 +475,11 @@ def inspect_cross_less(all_crosses, idx, data = "unmixed_touch",
         labs = ["A side", "B side"]
     else:
         print("data must be one of 'unmixed_touch' or 'touch_interval'")
-        return    
+        return
     filled_arr, num_samples, num_rungs, tmin = gen_rungTouch_image_arr(cd[f'{data}_0x5A'], cd[f'{data}_0x5B'], buffer)
-    gen_graph_less(filled_arr, num_samples, num_rungs, tmin, cd, labs = labs, shade_thsd = shade_thsd, fig_size = fig_size)
-
+    gen_graph_less(filled_arr, num_samples, num_rungs, tmin, cd, labs = labs, has_legend = has_legend,
+                   shade_thsd = shade_thsd, fig_size = fig_size, ax = ax)
+    
 def direction_helper(touch_interval):
     start_end_rung_tuples = []
     for rungNum, touches in enumerate(touch_interval):

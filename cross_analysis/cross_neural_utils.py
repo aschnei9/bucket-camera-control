@@ -75,7 +75,7 @@ def load_and_parse(obj):
             cross_start_stop.append((e, -1, e, -1))
     return cross_start_stop
 
-def get_crosses_start_end(rungTouch_obj_file, animal):
+def get_crosses_start_end(rungTouch_obj_file, animal, update_file_loc = True):
     with open(rungTouch_obj_file, 'rb') as f:
         rungTouch_obj = pickle.load(f)
 
@@ -92,12 +92,13 @@ def get_crosses_start_end(rungTouch_obj_file, animal):
             return os.sep.join(parts)
         return path  # fallback
     
-    updated_files = [replace_third_dir(f, animal) for f in ecube_files]
-    if updated_files != ecube_files:
-        print(f"Updated file paths using animal name: {animal}")
-        rungTouch_obj["ecube_files"] = updated_files
-        with open(rungTouch_obj_file, "wb") as f:
-            pickle.dump(rungTouch_obj, f)
+    if update_file_loc:
+        updated_files = [replace_third_dir(f, animal) for f in ecube_files]
+        if updated_files != ecube_files:
+            print(f"Updated file paths using animal name: {animal}")
+            rungTouch_obj["ecube_files"] = updated_files
+            with open(rungTouch_obj_file, "wb") as f:
+                pickle.dump(rungTouch_obj, f)
     return load_and_parse(rungTouch_obj)
 
 def cse_helper_cached(file_start_df, digi_file, digit_sample_idx, max_file=300 * fs):

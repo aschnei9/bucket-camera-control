@@ -286,3 +286,74 @@ def plot_spectrum(df, category, colname, title = "Behavioral Spectrum"):
         legend_title=category
     )
     fig.show()
+
+def get_full_state(rungs_touches, sample_point, state_window, num_rungs=10):
+    # full state across all rungs
+    full_state = np.zeros(num_rungs + state_window, dtype=np.uint8) # extra padder at the end to ensure no error next step
+    for rung_num, rung_touches in enumerate(rungs_touches):
+        for start, end in rung_touches:
+            if end - start < 80:
+                continue # not a substantial touch
+            if start <= sample_point <= end:
+                full_state[rung_num] = 1
+                break  # no need to check more touches on same rung
+    return full_state
+
+def get_cd_state_history(cd, sample_interval = 50, state_window = 4, num_rungs = 10):
+    cd_state_history = []
+    window_start = 0
+    for sample_point in range(cd["cross_start"], cd["cross_end"], sample_interval):
+        # extend it to ensure we don't move out of range when it ends
+        l_full_state = get_full_state(cd["unmixed_touch_0x5A"], sample_point, state_window)
+        r_full_state = get_full_state(cd["unmixed_touch_0x5B"], sample_point, state_window)
+        ladder_state = np.vstack((l_full_state, r_full_state))
+        if np.sum(ladder_state) < 2:
+            continue
+        for w in range(num_rungs): # w is the most lagged behind paw
+            if l_full_state[w] > 0 or r_full_state[w] > 0:
+                window_start = w
+                break
+        # print(w, ladder_state)
+        window_state = ladder_state[:,window_start:window_start+state_window]
+        flattened_str = "".join(str(x) for x in window_state.flatten())
+        cd_state_history.append(flattened_str)
+    return cd_state_history
+
+from itertools import groupby
+
+def get_transition_matrix(state_hist, ignore_self_transition = False, verbose = False):
+    if ignore_self_transition:
+        state_hist = [key for key, _ in groupby(state_hist)]
+    
+    # Step 1: Unique states → index
+    unique_states = list(set(state_hist))
+    if verbose:
+        print(f"I got {len(unique_states)} unique_states")
+    state_to_idx = {s: i for i, s in enumerate(unique_states)}
+    idx_to_state = {i: s for s, i in state_to_idx.items()}
+    
+    n_states = len(unique_states)
+    
+    # Step 2: Transition count matrix
+    counts = np.zeros((n_states, n_states), dtype=int)
+    
+    for i in range(len(state_hist) - 1):
+        cur_idx = state_to_idx[state_hist[i]]
+        next_idx = state_to_idx[state_hist[i+1]]
+        counts[cur_idx, next_idx] += 1
+    
+    # Step 3: Normalize → probability matrix
+    with np.errstate(divide='ignore', invalid='ignore'):
+        probs = np.round(counts / counts.sum(axis=1, keepdims=True), 3)
+        probs[np.isnan(probs)] = 0  # replace NaN rows (no outgoing transitions)
+    probs_df = pd.DataFrame(probs, index=unique_states, columns=unique_states)
+    counts_df = pd.DataFrame(counts, index=unique_states, columns=unique_states)
+    return counts_df, probs_df
+
+def get_readible_rung(state_str, state_window = 5):
+    active_or_not = ""
+    for i, val in enumerate(state_str):
+        if i == state_window:
+            active_or_not += "\n"
+        active_or_not += "-" if val == '0' else "o"
+    return active_or_not

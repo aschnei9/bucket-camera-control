@@ -32,7 +32,7 @@ os.environ['NUMEXPR_NUM_THREADS'] = NCPU
 os.environ['OMP_NUM_THREADS'] = NCPU
 
 file_base = "/media/bs005r"
-for animal in ["RCC00068", "RCC00069", "RCC00070", "RCC00071"]:
+for animal in ["RCC00072", "RCC00073", "RCC00074", "RCC00075"]:
     print(animal)
     digi_files = glob.glob(f"{file_base}/{animal}/touch_digital/*.csv")
     # digi_files = glob.glob(f"{file_base}/{animal}/*/touch_digital/*.csv")

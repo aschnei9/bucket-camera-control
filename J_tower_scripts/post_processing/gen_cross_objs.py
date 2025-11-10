@@ -353,7 +353,7 @@ def generate_cross_obj(rungTouch_file, file_base, animal,
         else:
             sync_missing, ecube_align_status, rungTouch_arr = align_to_ecube(rungTouch_arr, ecube_files, ecube_sync_channel)
             save_obj["ecube_sync_missing_idx"] = sync_missing
-            save_obj["ecube_status"] = align_status
+            save_obj["ecube_status"] = ecube_align_status
             if ecube_align_status == "good":
                 save_obj["ecube_files"] = ecube_files
                 for cd in valid_cross_dicts:

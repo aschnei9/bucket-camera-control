@@ -521,12 +521,17 @@ def get_direction(cd, right_rungs = [5,6,7,8,9], left_rungs = [0,1,2,3,4]):
         return "jimmy_confused" 
 
 def cross_processing(cd, category_dict, subtype_dict, obj, animal, objs_loc,
-                     verbose = False, allow_interval = 2):
+                     verbose = False, allow_interval = 2, discard_touch_sensing_error = True):
     cd.pop('frame_sample_dict_camera1', 'Key not found')
     cd.pop('frame_sample_dict_camera2', 'Key not found')
 
     obj_str_time = obj['start_date_time'].strftime('%Y-%m-%d_%H-%M-%S')
     cd["animal"] = animal
+    c_start = cd["cross_start"]
+    c_end = cd["cross_end"]
+    start_time = obj['start_date_time'] + timedelta(seconds = c_start/1000)
+    cd["start_time"] = start_time
+    cd["str_start_time"] = start_time.strftime("%Y-%m-%d\n%H-%M-%S.%f")[:-3]
     for cam in ["camera1", "camera2"]: # have to do this before splitting crosses into multiple crosses
         s, e = cd["cross_start"], cd["cross_end"]
         path = f"{objs_loc}/{animal}/cross_clips/{obj_str_time}/{cam}/{animal}_{cam}_startAt{obj_str_time}_sample{s}-{e}.mp4"
@@ -566,9 +571,17 @@ def cross_processing(cd, category_dict, subtype_dict, obj, animal, objs_loc,
     cd["num_of_touches"] = len(all_touches)
     cd["max_touch_time"] = max(durations_A + durations_B)
     if cd["max_touch_time"] > cross_duration * 0.95:
-        print(cd["unmixed_touch_0x5A"], cd["unmixed_touch_0x5B"])
-        print(f"One touch is almost as long as the cross duration {cross_duration}, skipping")
-        return
+        if durations_A and max(durations_A) > cross_duration * 0.95:
+            print("0x5A side:", cd["unmixed_touch_0x5A"])
+        if durations_B and max(durations_B) > cross_duration * 0.95:
+            print("0x5B side:", cd["unmixed_touch_0x5B"])
+        strategy = "not skipping"
+        if discard_touch_sensing_error:
+            strategy = "skipping"
+            print(f"At {cd['str_start_time']} touch is longs as cross duration {cross_duration}, {strategy}")
+            return
+        else:
+            print(f"At {cd['str_start_time']} touch is longs as cross duration {cross_duration}, {strategy}")
     last_touch = max(  all_touches, key=lambda x: x[1] + (0.005 * (x[1] - x[0]))  ) # tie breaker at the end
     cd["last_duration"] = last_touch[1] - last_touch[0]
     cd["last_touch_prop"] = cd["last_duration"] / cross_duration
@@ -579,7 +592,11 @@ def cross_processing(cd, category_dict, subtype_dict, obj, animal, objs_loc,
         if verbose:
             print("Less than 2 touch each side")
         return
-    cd["reg_mse"] = get_mse(cd)
+    try:
+        cd["reg_mse"] = get_mse(cd)
+    except:
+        print("get_mse failed")
+        cd["reg_mse"] = 999
 
     count_arr = build_collapsed_touch_count_array(cd)
     for rungContact in [1,2,3,4]:
@@ -599,12 +616,7 @@ def cross_processing(cd, category_dict, subtype_dict, obj, animal, objs_loc,
     cd["consistent_two_touch_ms"] = find_consistent_two_rung_periods(cd, sample_gap=10)
     cd["consistent_two_touch_prop"] = cd["consistent_two_touch_ms"] / cross_duration
     # cd["left_side_offset"], cd["right_side_offset"] = calculate_side_offset(cd)
-    c_start = cd["cross_start"]
-    c_end = cd["cross_end"]
-    start_time = obj['start_date_time'] + timedelta(seconds = c_start/1000)
-    cd["start_time"] = start_time
     cd["rungTouch_obj_start"] = obj_str_time
-    cd["str_start_time"] = start_time.strftime("%Y-%m-%d\n%H-%M-%S.%f")[:-3]
     speed_rec = get_n_speed(cd, n = 11)
     cd["speed_record"] = speed_rec
     cd["speed_mean"] = round(np.mean(speed_rec), 3)

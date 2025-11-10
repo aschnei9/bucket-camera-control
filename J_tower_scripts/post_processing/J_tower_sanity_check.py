@@ -9,8 +9,8 @@ from datetime import datetime
 import requests
 
 SLACK_WEBHOOK_URL = "https://hooks.slack.com/services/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"
-base = "/media/bs005r"
-animals = ["RCC00072", "RCC00073", "RCC00074", "RCC00075"]
+base = "/media/bs007r"
+animals = ["RCC00078", "RCC00079", "RCC00080", "RCC00081"]
 
 def send_touch_update_to_slack(animal, touch_5A, touch_5B, all_touched, num_files, start_time, end_time, missing_files_warning=False):
     msg_lines = [

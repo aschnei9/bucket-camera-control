@@ -2,6 +2,12 @@ import neuraltoolkit as ntk
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
+from matplotlib import rcParams
+rcParams["font.family"] = "Arial"
+rcParams["pdf.fonttype"] = 42      # Ensures text is saved as real characters
+rcParams["ps.fonttype"] = 42
+rcParams["svg.fonttype"] = "none"  # Keep SVG text selectable
+
 import glob
 import random
 import pickle

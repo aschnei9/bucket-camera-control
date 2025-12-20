@@ -6,6 +6,12 @@ import csv
 from scipy import stats
 from datetime import datetime, timedelta
 import matplotlib.pyplot as plt
+from matplotlib import rcParams
+rcParams["font.family"] = "Arial"
+rcParams["pdf.fonttype"] = 42      # Ensures text is saved as real characters
+rcParams["ps.fonttype"] = 42
+rcParams["svg.fonttype"] = "none"  # Keep SVG text selectable
+
 import matplotlib.patches as patches
 import statistics
 import seaborn as sns
@@ -463,6 +469,56 @@ def gen_graph_less(filled_arr, num_samples, num_rungs, tmin, cd, buffer = 500,
     sns.despine()
     ax.tick_params(axis='both', which='major', labelsize=12)
 
+import matplotlib.patches as patches
+from matplotlib.lines import Line2D
+
+def gen_graph_rect(filled_arr, num_samples, num_rungs, fig_size=[8,4], ax=None, has_legend = True):
+    if ax is None:
+        fig, ax = plt.subplots(figsize=fig_size)
+    
+    ax.set_xlim(0, num_samples)
+    ax.set_ylim(0, num_rungs)
+    ax.set_yticks([x + 0.5 for x in range(0, num_rungs)], range(0, num_rungs))
+    ax.set_ylabel("Rung Number", fontsize=15)
+    ax.set_xlabel("Time (ms)", fontsize=15)
+        
+    # Loop over rungs
+    for rung in range(num_rungs):
+        ax.axhline(y=rung, color='gray', linewidth=1, alpha = 0.3)
+        # Even index = A side, odd index = B side
+        for side in [0, 1]:
+            signal = filled_arr[2*rung + side]
+            # Find contiguous "on" regions
+            on = signal > 0
+            changes = np.diff(on.astype(int))
+            starts = np.where(changes == 1)[0] + 1
+            ends   = np.where(changes == -1)[0] + 1
+
+            # Handle case when starts or ends are open
+            if on[0]:
+                starts = np.insert(starts, 0, 0)
+            if on[-1]:
+                ends = np.append(ends, len(signal))
+
+            # Plot rectangles for each active region
+            for s, e in zip(starts, ends):
+                rect = patches.Rectangle(
+                    (s, rung + (0.5 if side==0 else 0.1)),  # (x,y)
+                    e - s,         # width = duration
+                    0.4,           # height = thickness
+                    facecolor="red" if side==0 else "blue",
+                    alpha=1
+                )
+                ax.add_patch(rect)
+    legend_elements = [
+        Line2D([0], [0], color='red', lw=6, label='Left body'),
+        Line2D([0], [0], color='blue', lw=6, label='Right body')
+    ]
+    if has_legend:
+        ax.legend(handles=legend_elements, loc='center left', bbox_to_anchor=(1, 0.5), frameon=False)
+    ax.axvline(x=filled_arr.shape[1], color='red', linewidth=1)
+    return ax
+
 def inspect_cross_less(all_crosses, idx, data = "unmixed_touch", ax = None, has_legend = True,
                        shade_thsd = False, fig_size = [4,4], buffer = 500):
     '''
@@ -479,7 +535,24 @@ def inspect_cross_less(all_crosses, idx, data = "unmixed_touch", ax = None, has_
     filled_arr, num_samples, num_rungs, tmin = gen_rungTouch_image_arr(cd[f'{data}_0x5A'], cd[f'{data}_0x5B'], buffer)
     gen_graph_less(filled_arr, num_samples, num_rungs, tmin, cd, labs = labs, has_legend = has_legend,
                    shade_thsd = shade_thsd, fig_size = fig_size, ax = ax)
-    
+
+def inspect_cross_rect(all_crosses, idx, data = "unmixed_touch", ax = None, has_legend = True,
+                       shade_thsd = False, fig_size = [4,4], buffer = 500):
+    '''
+    Visual mouse crosses, "data" variable can only be "unmixed_touch" or "touch_interval"
+    '''
+    cd = all_crosses[idx]
+    if data == "unmixed_touch":
+        labs = ["left side", "right side"]
+    elif data == "touch_interval":
+        labs = ["A side", "B side"]
+    else:
+        print("data must be one of 'unmixed_touch' or 'touch_interval'")
+        return
+    filled_arr, num_samples, num_rungs, tmin = gen_rungTouch_image_arr(cd[f'{data}_0x5A'], cd[f'{data}_0x5B'], buffer)
+    gen_graph_rect(filled_arr, num_samples, num_rungs, fig_size = fig_size, ax = ax, has_legend = has_legend)
+
+
 def direction_helper(touch_interval):
     start_end_rung_tuples = []
     for rungNum, touches in enumerate(touch_interval):

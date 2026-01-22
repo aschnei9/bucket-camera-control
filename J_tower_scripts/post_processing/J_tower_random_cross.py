@@ -12,7 +12,7 @@ from slack_sdk.errors import SlackApiError
 
 
 BASE_DIR    = "/media/bs007r"
-ANIMALS     = ["RCC00086", "RCC00087", "RCC00088", "RCC00101"]
+ANIMALS     = ["RCC00086", "RCC00087", "RCC00088"]
 HOURS_BACK  = 4
 TMP_DIR     = "/tmp"
 RUN_EVERY_H = 4

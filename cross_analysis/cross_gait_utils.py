@@ -85,7 +85,7 @@ def get_gait_touch(cd):
                     "side" : side,
                     "rungNum" : rungNum
                 }
-                if touch_dict["duration"] >= 30:
+                if touch_dict["duration"] >= 60:
                     touch_list.append(touch_dict)
     touch_list = sorted(touch_list, key=lambda x: x['start'])
     # touch_list = touch_annealing(touch_list)

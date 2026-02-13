@@ -645,16 +645,16 @@ def cross_processing(cd, category_dict, subtype_dict, obj, animal, objs_loc,
     cd["max_touch_time"] = max(durations_A + durations_B)
     if cd["max_touch_time"] > cross_duration * 0.95:
         if durations_A and max(durations_A) > cross_duration * 0.95:
-            print("0x5A side:", cd["unmixed_touch_0x5A"])
+            print("0x5A side:", cd["unmixed_touch_0x5A"], "touch durations: ", durations_A)
         if durations_B and max(durations_B) > cross_duration * 0.95:
-            print("0x5B side:", cd["unmixed_touch_0x5B"])
+            print("0x5B side:", cd["unmixed_touch_0x5B"], "touch durations: ", durations_B)
         strategy = "not skipping"
         if discard_touch_sensing_error:
             strategy = "skipping"
-            print(f"At {cd['str_start_time']} touch is longs as cross duration {cross_duration}, {strategy}")
+            print(f"At {start_time.strftime('%Y-%m-%d %H-%M-%S')} touch is longs as cross duration {cross_duration}, {strategy}")
             return
         else:
-            print(f"At {cd['str_start_time']} touch is longs as cross duration {cross_duration}, {strategy}")
+            print(f"At {start_time.strftime('%Y-%m-%d %H-%M-%S')} touch is longs as cross duration {cross_duration}, {strategy}")
     last_touch = max(  all_touches, key=lambda x: x[1] + (0.005 * (x[1] - x[0]))  ) # tie breaker at the end
     cd["last_duration"] = last_touch[1] - last_touch[0]
     cd["last_touch_prop"] = cd["last_duration"] / cross_duration

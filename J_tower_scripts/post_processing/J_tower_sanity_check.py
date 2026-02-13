@@ -8,9 +8,16 @@ import pandas as pd
 from datetime import datetime
 import requests
 
+NCPU = '1'
+os.environ['OPENBLAS_NUM_THREADS'] = NCPU
+os.environ['NUM_WORKERS'] = NCPU
+os.environ['MKL_NUM_THREADS'] = NCPU
+os.environ['NUMEXPR_NUM_THREADS'] = NCPU
+os.environ['OMP_NUM_THREADS'] = NCPU
+
 SLACK_WEBHOOK_URL = "https://hooks.slack.com/services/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"
 base = "/media/bs007r"
-animals = ["RCC00087", "RCC00086", "RCC00088"]
+animals = ["RCC00087", "RCC00086", "RCC00088", "RCC00099"]
 
 def send_touch_update_to_slack(animal, touch_5A, touch_5B, all_touched, num_files, start_time, end_time, missing_files_warning=False):
     msg_lines = [

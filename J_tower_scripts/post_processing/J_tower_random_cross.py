@@ -10,9 +10,15 @@ import matplotlib.pyplot as plt
 from slack_sdk import WebClient
 from slack_sdk.errors import SlackApiError
 
+NCPU = '1'
+os.environ['OPENBLAS_NUM_THREADS'] = NCPU
+os.environ['NUM_WORKERS'] = NCPU
+os.environ['MKL_NUM_THREADS'] = NCPU
+os.environ['NUMEXPR_NUM_THREADS'] = NCPU
+os.environ['OMP_NUM_THREADS'] = NCPU
 
 BASE_DIR    = "/media/bs007r"
-ANIMALS     = ["RCC00086", "RCC00087", "RCC00088"]
+ANIMALS     = ["RCC00086", "RCC00087", "RCC00088", "RCC00099"]
 HOURS_BACK  = 4
 TMP_DIR     = "/tmp"
 RUN_EVERY_H = 4

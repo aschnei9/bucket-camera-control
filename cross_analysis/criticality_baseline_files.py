@@ -57,7 +57,10 @@ baseline_blocks = {
     "RCC00098": {
         "RCC00098_L1_W2_2026-02-04_16-49-36_thsd_5.5": restart_hours[8:12],
         "RCC00098_L1_W2_2026-02-06_15-35-13_thsd_5.5": restart_hours[:6],
-    }
+    },
+    "RCC00100": {
+        "RCC00100_L4_W2_2026-02-16_11-06-25_thsd_5": restart_hours[6:18],
+    },
 }
 
 pre_ladder_blocks = {
@@ -94,7 +97,13 @@ pre_ladder_blocks = {
     },
     "RCC00095": {
         "RCC00095_L1_W2_2026-01-16_21-36-09_thsd_5": ["56_60", "52_56", "48_52"], # 3 hr, before 44_48, the sorting quality became really bad
-    }
+    },
+    "RCC00098": {
+        "RCC00098_L1_W2_2026-02-10_15-17-40_thsd_5.5": ["44_48", "48_52", "52_56"], # 52_56 ended at 22:17:44 of the previous night. Recording during the night / morning before ladder was really unstable
+    },
+    "RCC00100": {
+        "RCC00100_L4_W2_2026-02-16_11-06-25_thsd_5": restart_hours[6:18],
+    },
 }
 
 

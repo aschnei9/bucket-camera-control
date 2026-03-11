@@ -182,6 +182,16 @@ def get_mean(phase_touches, antiphase_touches, s_idx, e_idx):
         return -1
     return total/count
 
+# used in entropy.ipynb and pre-trial-d2_vs_ladder-learning-v2.ipynb
+def lowest_window_mean(y, num_windows=50):
+    y = np.asarray(y)
+    # Compute moving window sum using convolution
+    window_sums = np.convolve(y, np.ones(num_windows), mode='valid')
+    window_means = window_sums / num_windows
+    min_mean = np.min(window_means)
+    # min_index = np.argmin(window_means)
+    return min_mean
+
 def intervals_overlap_time(intervals1, intervals2):
     overlaps = []
     for start1, end1 in intervals1:
@@ -478,13 +488,19 @@ def gen_graph_rect(filled_arr, num_samples, num_rungs, fig_size=[8,4], ax=None, 
     
     ax.set_xlim(0, num_samples)
     ax.set_ylim(0, num_rungs)
-    ax.set_yticks([x + 0.5 for x in range(0, num_rungs)], range(0, num_rungs))
     ax.set_ylabel("Rung Number", fontsize=15)
     ax.set_xlabel("Time (ms)", fontsize=15)
-        
+
+    active_bar_height = 0.3
+    lift = 0.5
+    red_y_pos = lift + 0.2
+    blue_y_pos = lift - 0.2
+    ax.set_yticks([x + lift for x in range(0, num_rungs)], range(0, num_rungs))
+    
     # Loop over rungs
     for rung in range(num_rungs):
-        ax.axhline(y=rung, color='gray', linewidth=1, alpha = 0.3)
+        ax.axhline(y=rung+blue_y_pos, color='blue', alpha = 1, linewidth = 0.5)
+        ax.axhline(y=rung+red_y_pos, color='red', alpha = 1, linewidth = 0.5)
         # Even index = A side, odd index = B side
         for side in [0, 1]:
             signal = filled_arr[2*rung + side]
@@ -503,20 +519,21 @@ def gen_graph_rect(filled_arr, num_samples, num_rungs, fig_size=[8,4], ax=None, 
             # Plot rectangles for each active region
             for s, e in zip(starts, ends):
                 rect = patches.Rectangle(
-                    (s, rung + (0.5 if side==0 else 0.1)),  # (x,y)
-                    e - s,         # width = duration
-                    0.4,           # height = thickness
+                    (s, rung + (red_y_pos if side==0 else blue_y_pos)),  # (x,y)
+                    e - s,                  # width = duration
+                    active_bar_height,      # thickness
                     facecolor="red" if side==0 else "blue",
                     alpha=1
                 )
                 ax.add_patch(rect)
+            
     legend_elements = [
-        Line2D([0], [0], color='red', lw=6, label='Left body'),
-        Line2D([0], [0], color='blue', lw=6, label='Right body')
+        Line2D([0], [0], color='red', lw=6, label='Left'),
+        Line2D([0], [0], color='blue', lw=6, label='Right')
     ]
     if has_legend:
         ax.legend(handles=legend_elements, loc='center left', bbox_to_anchor=(1, 0.5), frameon=False)
-    ax.axvline(x=filled_arr.shape[1], color='red', linewidth=1)
+    # ax.axvline(x=filled_arr.shape[1], color='red', linewidth=1)
     return ax
 
 def inspect_cross_less(all_crosses, idx, data = "unmixed_touch", ax = None, has_legend = True,
@@ -630,6 +647,9 @@ def cross_processing(cd, category_dict, subtype_dict, obj, animal, objs_loc,
                 if not is_intersect(ls, touch):
                     rung.remove(touch)
     cross_duration = cd["cross_end"] - cd["cross_start"]
+    if cd["cross_start"] == 0:
+        if verbose: print("cross happened between files, discard")
+        return
     cd["onladder_duration"] = cross_duration
     cd["direction"] = get_direction(cd)
     if cd["direction"] == "jimmy_confused":

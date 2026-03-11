@@ -13,13 +13,13 @@ os.environ['MKL_NUM_THREADS'] = NCPU
 os.environ['NUMEXPR_NUM_THREADS'] = NCPU
 os.environ['OMP_NUM_THREADS'] = NCPU
 
-base = "/media/bs005r"
+base = "/media/bs007r"
 cage1_animal = "test1"
 cage2_animal = "test2"
 cage3_animal = "test3"
 cage4_animal = "test4"
 cage5_animal = "empty"
-cage6_animal = "RCC00098Ladder"
+cage6_animal = "RCC00102Ladder"
 
 animals = [cage6_animal]
 ephys_animals = {cage6_animal: {}}
@@ -58,7 +58,7 @@ def get_recent_files(folder_path):
         file_path = os.path.join(folder_path, filename)
         if os.path.isfile(file_path):
             file_mod_time = os.path.getmtime(file_path)
-            if 8 * 60 <= start_time - file_mod_time <= 2 * 60 * 60: # last hour
+            if 8 * 60 <= start_time - file_mod_time <= 4 * 60 * 60: # last hour
                 new_files.append(filename)
     new_files = np.sort(new_files)
     return new_files

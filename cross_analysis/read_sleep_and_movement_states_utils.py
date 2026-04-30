@@ -7,6 +7,12 @@ from pathlib import Path
 import glob
 import re
 import cv2
+import matplotlib.pyplot as plt
+from matplotlib import rcParams
+rcParams["font.family"] = "Arial"
+rcParams["pdf.fonttype"] = 42      # Ensures text is saved as real characters
+rcParams["ps.fonttype"] = 42
+rcParams["svg.fonttype"] = "none"  # Keep SVG text selectable
 
 STATE_MAP = { 1: "Wake", 2: "NREM", 3: "REM" }
 
@@ -148,7 +154,7 @@ def load_movement_trace(full_movement_trace_npy, max_pixel_change_per_sec=720, t
     })
 
 def build_movement_timeline(animal, trunk_sec=10):
-    files = glob.glob(f"/media/ris/Active/jimmy/sleep_scoring/{animal}/{animal}*/*_full_movement_trace.npy")
+    files = glob.glob(f"/media/ris/Active/jimmy/sleep_scoring/{animal}/{animal}*/*_full_movement_trace.npy") + glob.glob(f"/media/bs007r/jimmy_DLC_output/{animal}/{animal}*/*_full_movement_trace.npy")
     if len(files) == 0:
         raise Exception(f"I didn't find any movement trace files for {animal}: {files}")
     else:

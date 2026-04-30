@@ -17,7 +17,7 @@ os.environ['OMP_NUM_THREADS'] = NCPU
 
 SLACK_WEBHOOK_URL = "https://hooks.slack.com/services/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"
 base = "/media/bs007r"
-animals = ["RCC00087", "RCC00088", "RCC00099"]
+animals = ["RCC00099", "RCC00107", "RCC00109"]
 
 def send_touch_update_to_slack(animal, touch_5A, touch_5B, all_touched, num_files, start_time, end_time, missing_files_warning=False):
     msg_lines = [

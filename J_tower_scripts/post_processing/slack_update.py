@@ -14,15 +14,15 @@ os.environ['NUMEXPR_NUM_THREADS'] = NCPU
 os.environ['OMP_NUM_THREADS'] = NCPU
 
 base = "/media/bs007r"
-cage1_animal = "test1"
-cage2_animal = "test2"
-cage3_animal = "test3"
-cage4_animal = "test4"
+cage1_animal = "RCC00099"
+cage2_animal = "empty"
+cage3_animal = "RCC00107"
+cage4_animal = "RCC00109"
 cage5_animal = "empty"
-cage6_animal = "RCC00102Ladder"
+cage6_animal = "RCC00106Ladder"
 
-animals = [cage6_animal]
-ephys_animals = {cage6_animal: {}}
+animals = [cage1_animal, cage6_animal, cage3_animal, cage4_animal]
+ephys_animals = {x:{} for x in animals if "Ladder" in x}
 
 for animal in ephys_animals:
     ephys_loc = input(f"Enter the full path for the ecube recording for {animal}: ") # /media/bs006r/RCC47_52_53_record/RCC00052_L4_W2_2025-07-21_09-19-20
@@ -58,7 +58,7 @@ def get_recent_files(folder_path):
         file_path = os.path.join(folder_path, filename)
         if os.path.isfile(file_path):
             file_mod_time = os.path.getmtime(file_path)
-            if 8 * 60 <= start_time - file_mod_time <= 4 * 60 * 60: # last hour
+            if 8 * 60 <= start_time - file_mod_time <= 1.5 * 60 * 60: # last hour
                 new_files.append(filename)
     new_files = np.sort(new_files)
     return new_files
@@ -93,7 +93,7 @@ def main():
                                                               ephys_animals[animal]["ephys_loc"],
                                                               ephys_animals[animal]["ephys_sync_channel"])
                 else:
-                    obj_fname, cross_obj = generate_cross_objs(f"{digi_folder}/{last_digital_f}", base, animal)
+                    obj_fname, cross_obj = generate_cross_obj(f"{digi_folder}/{last_digital_f}", base, animal)
                 valid_crosses = cross_obj['valid_crosses']
                 light_on = cross_obj['light_state_activate_seconds']
                 msg += f"{last_digital_f}, light activated for {light_on} seconds\n"

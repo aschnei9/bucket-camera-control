@@ -19,21 +19,25 @@ def get_col_below_x(df, col, x):
 def get_col_above_x(df, col, x):
     return df[col] > x
 
+def get_col_true_false(df, col, bool_choice):
+    return df[col] == bool_choice
+
 def get_animal(df, animal):
     return df["animal"] == animal
 
 def get_status_str(df, status_str):
     return df["status"].str.contains(status_str, na=False)
 
-def get_is_light(df, is_light=True):
-    return df["is_light"] == is_light
+def match_col_str(df, col_str, match_str):
+    return df[col_str].str.contains(match_str, na=False)
 
 # all filter functions need to be defined in this registry
 FILTER_REGISTRY = {
     "d2_below_10": get_d2_below_10,
     "animal": get_animal,
     "status_str": get_status_str,
-    "is_light": get_is_light,
+    "match_col_str": match_col_str,
+    "get_col_true_false": get_col_true_false,
     "col_below_x": get_col_below_x,
     "col_above_x": get_col_above_x,
 }
@@ -94,7 +98,7 @@ def first_below_thsd(values, thsd):
 
 def percentile_metric_learning(crosses, percentile, key):
     # use crosses in the last day as baseline
-    last_day_limit = crosses[-1]["start_time"] - timedelta(hours = 24)
+    last_day_limit = crosses[-1]["start_time"] - timedelta(hours = 48)
     
     all_values = np.array([cd.get(key, np.nan) for cd in crosses])
     baseline_values = np.array([cd.get(key, np.nan) for cd in crosses if cd["start_time"] > last_day_limit])
@@ -105,7 +109,19 @@ def percentile_metric_learning(crosses, percentile, key):
     percentile_value = np.percentile(baseline_values, percentile)
     return first_below_thsd(all_values, percentile_value)
 
+# def percentile_metric_learning(crosses, percentile, key):
+#     '''
+#     Given many crosses, give the first index of the cross that have key value below a fixed percentile
+#     '''
+#     all_values = np.array([cd.get(key, np.nan) for cd in crosses])
+#     all_values = all_values[~np.isnan(all_values)]
+#     percentile_value = np.percentile(all_values, percentile)
+#     return first_below_thsd(all_values, percentile_value)
+    
 def reach_window_index_similarity(all_crosses, key, window, thsd, threshold_value):
+    '''
+    Given many crosses, find the first window which have > thsd (count) crosses below a threshold_value (similiarity)
+    '''
     end = len(all_crosses) - window
     for i in range(end):
         window_cross = all_crosses[i : i + window]
@@ -213,10 +229,66 @@ def window_stat_reach_percentile(animal_crosses, window_size, percentile, stat_t
     reach_idx = (first_idx[0] * step_size) + step_size
     return reach_idx, window_dist_matrixes
 
+def condition_resolver(conditions_str):
+    cond_pattern = re.compile(r'(?P<metric>\w+) below (?P<threshold>[\d\.]+)')
+    conditions = []
+    for cond in cond_pattern.finditer(conditions_str):
+        conditions.append({
+            "metric": cond.group("metric"),
+            "threshold": float(cond.group("threshold"))
+        })
+    return conditions
+
+def filter_cross_less_than_condition(a_crosses, conditions):
+    filtered_crosses = []
+    for cd in a_crosses:
+        include = True
+        for cond in conditions:
+            if cd.get(cond["metric"]) > cond["threshold"]: # then skip
+                include = False # skip this cross
+                break
+        if include:
+            filtered_crosses.append(cd)
+    return filtered_crosses
+
 # fixed values from other notebooks
-last_strike_duration_dict = { # from D2_preyCapture/pray_capture_last_strike.ipynb
-    "RCC00036": 4.287, "RCC00040": 2.469, "RCC00042": 1.761, "RCC00043": 1.498, "RCC00052": 3.645, "RCC00059": 2.743,
-    "RCC00083": 3.746, "RCC00094": 5.737, "RCC00095": 1.783, "RCC00098": 1.931
+
+# from D2_preyCapture/pray_capture_last_strike.ipynb
+prey_capture_performance_dict = {
+    "last strike duration slope": {
+        "RCC00036": 4.287, "RCC00040": 2.469, "RCC00042": 1.761, "RCC00043": 1.498, "RCC00052": 3.645, "RCC00059": 2.743,
+        "RCC00083": 3.746, "RCC00094": 5.737, "RCC00095": 1.783, "RCC00098": 1.990, "RCC00100": 1.561, "RCC00103": 5.138,
+        "RCC00105": 3.438,
+    },
+    "last strike duration learned trial num": {
+        "RCC00036": 10, "RCC00040": 15, "RCC00042": 18, "RCC00043": 11, "RCC00052": 10, "RCC00059": 10,
+        "RCC00083": 8,  "RCC00094": 6,  "RCC00095": 12, "RCC00098": 10, "RCC00100": 8,  "RCC00103": 7,
+        "RCC00105": 10,
+    },
+    "last strike duration exponential tau": {
+        'RCC00036': 0.241, 'RCC00040': 0.136, 'RCC00042': 0.11, 'RCC00043': 0.283, 'RCC00052': 0.216, 'RCC00059': 0.235,
+        'RCC00083': 0.199, 'RCC00094': 0.379, 'RCC00095': 0.219, 'RCC00098': 0.207, 'RCC00100': 0.218, 'RCC00103': 0.298,
+        'RCC00105': 0.222,
+    },
+    "prey capture duration slope": {
+        'RCC00036': 0.079, 'RCC00040': 0.093, 'RCC00042': 0.075, 'RCC00043': 0.141, 'RCC00052': 0.344, 'RCC00059': 0.028,
+        'RCC00083': 0.175, 'RCC00094': 0.624, 'RCC00095': 0.081, 'RCC00098': 0.506, 'RCC00100': 0.07, 'RCC00103': 0.322,
+        "RCC00105": 0.066,
+    },
+    "prey capture duration learned trial num": {
+        'RCC00036': 10, 'RCC00040': 14, 'RCC00042': 15, 'RCC00043': 9, 'RCC00052': 4, 'RCC00059': 22,
+        'RCC00083': 10, 'RCC00094': 4, 'RCC00095': 16, 'RCC00098': 4, 'RCC00100': 22, 'RCC00103': 6,
+        "RCC00105": 18
+    },
+    "prey capture duration exponential tau": {
+        'RCC00036': 0.103, 'RCC00040': 0.073, 'RCC00042': 0.089, 'RCC00043': 0.254, 'RCC00052': 0.5,  'RCC00059': 0.023,
+        'RCC00083': 0.224, 'RCC00094': 0.401, 'RCC00095': 0.143, 'RCC00098': 0.371, 'RCC00100': 0.019,'RCC00103': 0.325,
+        "RCC00105": 0.127
+    },
+    "prey capture duration exponential tau exclude failed trials": {
+        'RCC00036': 0.143, 'RCC00040': 0.107, 'RCC00042': 0.165, 'RCC00043': 0.247, 'RCC00052': 0.5, 'RCC00059': 0.061,
+        'RCC00083': 0.27, 'RCC00094': 0.5, 'RCC00095': 0.072, 'RCC00098': 0.236, 'RCC00100': 0.0, 'RCC00103': 0.325,
+        'RCC00105': 0.042}
 }
 
 class AnimalPerformance:
@@ -236,18 +308,38 @@ class AnimalPerformance:
         self.patterns = {
             'window trot': re.compile(r'^reach (?P<threshold>\d+) trots in (?P<window>\d+) crosses$'),
             'window walk': re.compile(r'^reach (?P<threshold>\d+) walks in (?P<window>\d+) crosses$'),
-            'first percentile': re.compile(r'^first (?P<percentile>\d+)th percentile cross$'),
-            'window percentile': re.compile(r'^reach (?P<threshold>\d+) (?P<percentile>\d+)th percentile in (?P<window>\d+) crosses$'),
-            
-            'similarity first percentile': re.compile(r'^first (?P<percentile>\d+)th percentile similarity to last-(?P<last_n>\d+)$'),
-            'similarity first absolute': re.compile(r'^first below (?P<absolute_similarity>\d+) similarity to last-(?P<last_n>\d+)$'),
+
+            # cross time for learning
+            'first percentile': re.compile(
+                r'^first (?P<percentile>\d+)th percentile cross'
+                r'(?:, (?P<conditions>.+))?$'
+            ),
+            'window percentile': re.compile(
+                r'^reach (?P<threshold>\d+) (?P<percentile>\d+)th percentile in (?P<window>\d+) crosses'
+                r'(?:, (?P<conditions>.+))?$'
+            ),
+
+            # percentile of similarity for learning
+            'similarity first percentile': re.compile(
+                r'^first (?P<percentile>\d+)th percentile similarity to last-(?P<last_n>\d+)'
+                r'(?:, (?P<conditions>.+))?$'
+            ),
             'similarity window percentile': re.compile(
-                r'^reach (?P<threshold>\d+) (?P<percentile>\d+)th percentile similarity to last-(?P<last_n>\d+) in (?P<window>\d+) crosses$'
+                r'^reach (?P<threshold>\d+) (?P<percentile>\d+)th percentile similarity to last-(?P<last_n>\d+) in (?P<window>\d+) crosses'
+                r'(?:, (?P<conditions>.+))?$'
+            ),
+
+            # absolute similarity value for learning
+            'similarity first absolute': re.compile(
+                r'^first below (?P<absolute_similarity>\d+) similarity to last-(?P<last_n>\d+)'
+                r'(?:, (?P<conditions>.+))?$'                                       
             ),
             'similarity window absolute': re.compile(
-                r'^reach (?P<threshold>\d+) below (?P<absolute_similarity>\d+) similarity to last-(?P<last_n>\d+) in (?P<window>\d+) crosses$'
+                r'^reach (?P<threshold>\d+) below (?P<absolute_similarity>\d+) similarity to last-(?P<last_n>\d+) in (?P<window>\d+) crosses'
+                r'(?:, (?P<conditions>.+))?$'
             ),
-            
+
+            # pairwise distance based learning
             'pairwise distance stats': re.compile(r'^(?P<stat>mean|median|sum) of first (?P<n>\d+) pairwise distance'),
             'reach lowest window mean': re.compile(
                 r'^reach lowest (?P<stat>mean|median) with window (?P<window>\d+)( only (?P<types>.+))?$'
@@ -258,8 +350,15 @@ class AnimalPerformance:
         }
         rows = []
         for animal in self.animals:
-            r = {"animal": animal}
-            r["last strike learning rate"] = last_strike_duration_dict.get(animal, np.nan)
+            r = {"animal": animal} # r for row
+            pc_keys = ["prey capture duration exponential tau exclude failed trials"]
+            for pc_datatype in ["last strike", "prey capture"]: # prey capture is the full duration of the trial
+                for stats_tyep in ["slope", "learned trial num", "exponential tau"]:
+                    pc_keys.append(f"{pc_datatype} duration {stats_tyep}") # PC for prey capture
+            
+            for pc_key in pc_keys:
+                pc_performance_dict = prey_capture_performance_dict[pc_key]
+                r[pc_key] = pc_performance_dict.get(animal, np.nan)
             if animal in self.all_crosses: # ladder animals only
                 r["first trot"] = first_cross_type_index(self.all_crosses[animal], "trot")
                 r["first walk"] = first_cross_type_index(self.all_crosses[animal], "walk")
@@ -287,6 +386,9 @@ class AnimalPerformance:
         for animal in self.animals:
             new_col.append(animal_performance_dict.get(animal, np.nan))
         self.summary_df[metric_name] = np.array(new_col)
+        # reorganize the df, prevent warning: PerformanceWarning: DataFrame is highly fragmented
+        self.summary_df = self.summary_df.copy()
+        return 0
     
     def _compute_metric(self, query_str: str) -> pd.Series:
         """Compute metric based on query_str."""
@@ -304,8 +406,6 @@ class AnimalPerformance:
             for animal in self.animals:
                 stat = np.nan # safe-case for non-ladder animals
                 if animal in self.all_crosses:
-                    # end = 1400
-                    # with open(f"{tmp_loc}/pairwise_dist_first{end}_{animal}Ladder.pkl", 'rb') as file:
                     pairwise_dict_f = f"{tmp_loc}/pairwise_dist_{animal}Ladder.pkl"
                     if not os.path.exists(pairwise_dict_f):
                         pairwise_dict_f = f"{tmp_loc}/pairwise_dist_{animal}.pkl"
@@ -336,91 +436,116 @@ class AnimalPerformance:
                 cross_idxs.append(idx)
             self.summary_df[query_str] = cross_idxs
             return 0
+        
+        # first 15th percentile cross
+        elif query_type == 'first percentile':
+            print(f"computing {query_str}")
+            percentile = float(params['percentile'])
+
+            cross_idxs, percentile_values = [], []
+            for animal in self.animals:
+                if animal in self.all_crosses:
+                    if not params['conditions']:
+                        percentile_col = f"duration_{int(percentile)}th_percentile_cross"
+                        idx, percentile_val = percentile_metric_learning(self.all_crosses[animal], percentile, "onladder_duration")
+                    else:
+                        percentile_col = f"duration_{int(percentile)}th_percentile_cross, {params['conditions']}"
+                        conditions = condition_resolver(params['conditions'])
+                        filtered_crosses = filter_cross_less_than_condition(self.all_crosses[animal], conditions)
+                        print(f"With conditions {conditions}; {len(filtered_crosses)} out of {len(self.all_crosses[animal])} remains")
+                        idx, percentile_val = percentile_metric_learning(filtered_crosses, percentile, "onladder_duration")
+                else:
+                    idx, percentile_val = np.nan, np.nan
+                cross_idxs.append(idx)
+                percentile_values.append(percentile_val)
+            self.summary_df[query_str] = cross_idxs
+            self.summary_df[percentile_col] = percentile_values
+            return 0
 
         # "reach 2 23th percentile in 18 crosses"
         elif query_type == 'window percentile':
             percentile, win, thsd = int(params['percentile']), int(params['window']), int(params['threshold'])
             print(f"computing {percentile}th percentile, window={win}, thsd={thsd}")
-            first_percentile_query = f"first {percentile}th percentile cross"
-            duration_query = f"duration_{percentile}th_percentile_cross"
+            first_percentile_query = f"first {percentile}th percentile cross" # this return index
+            duration_query = f"duration_{percentile}th_percentile_cross" # this return actual values
+            if params['conditions']:
+                conditions = condition_resolver(params['conditions'])
+                first_percentile_query += f", {params['conditions']}"
+                duration_query += f", {params['conditions']}"
+                
             if duration_query not in self.summary_df.columns:
                 self._compute_metric(first_percentile_query)
             cross_idxs = []
             for animal in self.animals:
                 if animal in self.all_crosses:
                     percentile_thsd_sec = self.summary_df[duration_query][animal]
-                    idx = reach_window_index_similarity(self.all_crosses[animal], "onladder_duration", win, thsd, percentile_thsd_sec)
+                    if not params['conditions']:
+                        idx = reach_window_index_similarity(self.all_crosses[animal], "onladder_duration", win, thsd, percentile_thsd_sec)
+                    else:
+                        filtered_crosses = filter_cross_less_than_condition(self.all_crosses[animal], conditions)
+                        # already did that in first percentile
+                        # print(f"Using percentile thsd {round(percentile_thsd_sec,3)} to calculate windowed percentile")
+                        idx = reach_window_index_similarity(filtered_crosses, "onladder_duration", win, thsd, percentile_thsd_sec)
                 else:
                     idx = np.nan
                 cross_idxs.append(idx)
             self.summary_df[query_str] = cross_idxs
             return 0
 
+        # "first 10th percentile similarity to last-50"
+        elif query_type == 'similarity first percentile':
+            print(f"computing {query_str}")
+            percentile, last_n = int(params['percentile']), int(params['last_n'])
+            key = f"min_dist_to_last_{last_n}_crosses"
+            
+            cross_idxs, percentile_values = [], []
+            for animal in self.animals:
+                if animal in self.all_crosses:
+                    if not params['conditions']:
+                        percentile_col = f"{key}_{percentile}th_percentile_value"
+                        idx, val = percentile_metric_learning(self.all_crosses[animal], percentile, key)
+                    else:
+                        conditions = condition_resolver(params['conditions'])
+                        percentile_col = f"{key}_{percentile}th_percentile_value, {params['conditions']}"
+                        filtered_crosses = filter_cross_less_than_condition(self.all_crosses[animal], conditions)
+                        print(f"With conditions {conditions}; {len(filtered_crosses)} out of {len(self.all_crosses[animal])} remains")
+                        idx, val = percentile_metric_learning(filtered_crosses, percentile, key)
+                else:
+                    idx, val = np.nan, np.nan
+                cross_idxs.append(idx)
+                percentile_values.append(val)
+            self.summary_df[query_str] = cross_idxs
+            self.summary_df[percentile_col] = percentile_values
+            return 0
+        
         # reach 3 15th percentile similarity to last-100 in 20 crosses
         elif query_type == 'similarity window percentile':
             percentile, win, thsd, last_n = int(params['percentile']), int(params['window']), int(params['threshold']), int(params['last_n'])
             key = f"min_dist_to_last_{last_n}_crosses"
-            first_query = f"first {percentile}th percentile similarity to last-{last_n}"
-            duration_query = f"{key}_{percentile}th_percentile_value"
+            first_query = f"first {percentile}th percentile similarity to last-{last_n}" # return index
+            duration_query = f"{key}_{percentile}th_percentile_value" # return actual values
+            if params['conditions']:
+                conditions = condition_resolver(params['conditions'])
+                first_query += f", {params['conditions']}"
+                duration_query += f", {params['conditions']}"
+
             if duration_query not in self.summary_df.columns:
                 self._compute_metric(first_query)
             cross_idxs = []
             for animal in self.animals:
                 if animal in self.all_crosses:
                     percentile_thsd = self.summary_df[duration_query][animal]
-                    idx = reach_window_index_similarity(self.all_crosses[animal], key, win, thsd, percentile_thsd)
+                    if not params['conditions']:
+                        idx = reach_window_index_similarity(self.all_crosses[animal], key, win, thsd, percentile_thsd)
+                    else:
+                        filtered_crosses = filter_cross_less_than_condition(self.all_crosses[animal], conditions)
+                        # already did that in similarity first percentile
+                        # print(f"Using similarity percentile thsd {round(percentile_thsd,3)} to calculate windowed percentile")
+                        idx = reach_window_index_similarity(filtered_crosses, key, win, thsd, percentile_thsd)
                 else:
                     idx = np.nan
                 cross_idxs.append(idx)
             self.summary_df[query_str] = cross_idxs
-            return 0
-
-        # reach 3 below 10 similarity to last-100 in 20 crosses
-        elif query_type == 'similarity window absolute':
-            sim_thsd, win, count_thsd, last_n = int(params['absolute_similarity']), int(params['window']), int(params['threshold']), int(params['last_n'])
-            key = f"min_dist_to_last_{last_n}_crosses"
-            cross_idxs = []
-            for animal in self.animals:
-                if animal in self.all_crosses:
-                    values = [cd[key] for cd in self.all_crosses[animal]]
-                    idx, _ = first_below_thsd(values, sim_thsd)
-                else:
-                    idx = np.nan
-                cross_idxs.append(idx)
-            self.summary_df[query_str] = cross_idxs
-            return 0
-        
-        # first 15th percentile cross
-        elif query_type == 'first percentile':
-            print(f"computing {query_str}")
-            percentile = float(params['percentile'])
-            cross_idxs, percentile_values = [], []
-            for animal in self.animals:
-                if animal in self.all_crosses:
-                    idx, percentile_val = percentile_metric_learning(self.all_crosses[animal], percentile, "onladder_duration")
-                else:
-                    idx, percentile_val = np.nan, np.nan
-                cross_idxs.append(idx)
-                percentile_values.append(percentile_val)
-            self.summary_df[query_str] = cross_idxs
-            self.summary_df[f"duration_{int(percentile)}th_percentile_cross"] = percentile_values
-            return 0
-
-        # "first 10th percentile similarity to last-50"
-        elif query_type == 'similarity first percentile':
-            print(f"computing {query_str}")
-            percentile, last_n = float(params['percentile']), int(params['last_n'])
-            key = f"min_dist_to_last_{last_n}_crosses"
-            cross_idxs, percentile_values = [], []
-            for animal in self.animals:
-                if animal in self.all_crosses:
-                    idx, val = percentile_metric_learning(self.all_crosses[animal], percentile, key)
-                else:
-                    idx, val = np.nan, np.nan
-                cross_idxs.append(idx)
-                percentile_values.append(val)
-            self.summary_df[query_str] = cross_idxs
-            self.summary_df[f"{key}_{int(percentile)}th_percentile_value"] = percentile_values
             return 0
 
         # "first below 10 similarity to last-50"
@@ -431,13 +556,39 @@ class AnimalPerformance:
             cross_idxs = []
             for animal in self.animals:
                 if animal in self.all_crosses:
-                    values = [cd[key] for cd in self.all_crosses[animal]]
-                    idx, _ = first_below_thsd(values, sim_thsd)
+                    if not params['conditions']:
+                        similarity_vals = [cd[key] for cd in self.all_crosses[animal]]
+                    else:
+                        conditions = condition_resolver(params['conditions'])
+                        filtered_crosses = filter_cross_less_than_condition(self.all_crosses[animal], conditions)
+                        print(f"With conditions {conditions}; {len(filtered_crosses)} out of {len(self.all_crosses[animal])} remains")
+                        similarity_vals = [cd[key] for cd in filtered_crosses]
+                    idx, _ = first_below_thsd(similarity_vals, sim_thsd)
                 else:
                     idx, _ = np.nan, np.nan
                 cross_idxs.append(idx)
             self.summary_df[query_str] = cross_idxs
             return 0
+
+        # reach 3 below 10 similarity to last-100 in 20 crosses
+        elif query_type == 'similarity window absolute':
+            sim_thsd, win, count_thsd, last_n = float(params['absolute_similarity']), int(params['window']), int(params['threshold']), int(params['last_n'])
+            key = f"min_dist_to_last_{last_n}_crosses"
+            cross_idxs = []
+            for animal in self.animals:
+                if animal in self.all_crosses:
+                    if not params['conditions']:
+                        idx = reach_window_index_similarity(self.all_crosses[animal], key, win, count_thsd, sim_thsd)
+                    else:
+                        conditions = condition_resolver(params['conditions'])
+                        filtered_crosses = filter_cross_less_than_condition(self.all_crosses[animal], conditions)
+                        idx = reach_window_index_similarity(filtered_crosses, key, win, count_thsd, sim_thsd)
+                else:
+                    idx = np.nan
+                cross_idxs.append(idx)
+            self.summary_df[query_str] = cross_idxs
+            return 0
+
 
         # "reach lowest mean with window 10"
         # "reach lowest mean with window 10 only trot, walk, stall and sniff"

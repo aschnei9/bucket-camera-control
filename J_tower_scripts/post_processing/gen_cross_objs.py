@@ -293,19 +293,19 @@ def generate_cross_obj(rungTouch_file, file_base, animal,
     TI_A = get_rungTouch_interval(rungTouch_arr["touch_0x5A"])
     TI_B = get_rungTouch_interval(rungTouch_arr["touch_0x5B"])
     save_obj = {
-        "videos_0x5B_status" : False,
-        "videos_0x5A_status" : False,
-        "left_beam_broken_interval" : l_beam,
-        "middle_beam_broken_interval" : m_beam,
-        "right_beam_broken_interval" : r_beam,
-        "touch_interval_0x5A_raw" : TI_A,
-        "touch_interval_0x5B_raw" : TI_B,
-        "touch_interval_0x5A" : [overlap_merging(x, grace_value=50) for x in TI_A],
-        "touch_interval_0x5B" : [overlap_merging(x, grace_value=50) for x in TI_B],
-        "start_date_time": start_datetime,
-        "end_date_time": end_datetime,
-        "valid_crosses" : [] # a list of cross dictionaries
-        }
+    "videos_0x5B_status" : False,
+    "videos_0x5A_status" : False,
+    "left_beam_broken_interval" : l_beam,
+    "middle_beam_broken_interval" : m_beam,
+    "right_beam_broken_interval" : r_beam,
+    "touch_interval_0x5A_raw" : TI_A,
+    "touch_interval_0x5B_raw" : TI_B,
+    "touch_interval_0x5A" : [overlap_merging(x, grace_value=50) for x in TI_A],
+    "touch_interval_0x5B" : [overlap_merging(x, grace_value=50) for x in TI_B],
+    "start_date_time": start_datetime,
+    "end_date_time": end_datetime,
+    "valid_crosses" : [] # a list of cross dictionaries
+    }
     for info_tuple in [("touch_0x5A", num_rungs), ("touch_0x5B", num_rungs),
                         ("beam_state", 3), ("light_state", 1), ("sync_signal", 1)]:
         device, num_sensors = info_tuple
@@ -371,11 +371,7 @@ def generate_cross_obj(rungTouch_file, file_base, animal,
     print(f"{obj_fname} has {len(save_obj['valid_crosses'])} crosses. Successfully written!")
     return obj_fname, save_obj
 
-# animal = "RCC00020"
-# file_base = "/media/bs001r/watchtower_tmp"
-# rungTouch_file= f"{file_base}/{animal}/touch_digital/{animal}-ladder_startAt_2024-09-11_20-27-04_digital.csv"
-
-# animal = "RCCtest"
-# file_base = "/media/bs005r"
-# rungTouch_file = f'{file_base}/{animal}/touch_digital/{animal}-ladder_startAt_2025-04-26_22-32-23_digital.csv'
+# animal = "RCC00103Ladder"
+# file_base = "/media/bs007r"
+# rungTouch_file = f'{file_base}/{animal}/touch_digital/{animal}-ladder_startAt_2026-03-18_12-48-21_digital.csv'
 # tmp_fname, tmp_obj = generate_cross_obj(rungTouch_file, file_base, animal)

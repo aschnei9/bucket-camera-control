@@ -85,6 +85,7 @@ def all_touch_midpoint(cd):
                 all_midpoints.append(round(get_touch_midpoint(clean_touch, cd["cross_start"]), 2))
     return all_midpoints, all_rungNums
 
+# version 2025 march
 def all_touch_points(cd):
     touch_points = []
     rungNums = []
@@ -105,6 +106,23 @@ def all_touch_points(cd):
     sorted_indices = np.argsort(touch_points)
     return touch_points[sorted_indices], rungNums[sorted_indices]
 
+# version 2026 April
+# def all_touch_points(cd):
+#     touch_points = []
+#     rungNums = []
+#     for rung_num in range(len(cd['unmixed_touch_0x5A'])):
+#         for side_touch in [cd['unmixed_touch_0x5A'], cd['unmixed_touch_0x5B']]:
+#             cur_rung = side_touch[rung_num]
+#             for touch in cur_rung:
+#                 cur, end_touch = touch
+#                 if end_touch - cur > 100:
+#                     touch_points.append((cur - cd["cross_start"] + end_touch - cd["cross_start"])/2)
+#                     rungNums.append(rung_num)
+#     touch_points = np.array(touch_points)
+#     rungNums = np.array(rungNums)
+#     sorted_indices = np.argsort(touch_points)
+#     return touch_points[sorted_indices], rungNums[sorted_indices]
+    
 def get_mse(cd):
     midpoints, rungNumber = all_touch_points(cd)
     x = np.array(midpoints)

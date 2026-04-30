@@ -18,7 +18,7 @@ baseline_blocks = {
         "RCC00040_L5_W2_2025-05-11_14-47-54_thsd_5": restart_hours[:6],
     },
     "RCC00041": {
-        # restart RCC00041_L1_W2_2025-05-10_12-42-42 all bad
+        "RCC00041_L1_W2_2025-05-10_12-42-42_thsd_5": ['0_4'], # restart RCC00041_L1_W2_2025-05-10_12-42-42 all bad
         "RCC00041_L1_W2_2025-05-11_08-03-33_thsd_5": ['0_4'],
         "RCC00041_L1_W2_2025-05-11_14-48-24_thsd_5": ['0_4', '4_8', '16_20', '20_24', '24_28', '28_32', '32_36', '40_44'],
     },
@@ -59,8 +59,22 @@ baseline_blocks = {
         "RCC00098_L1_W2_2026-02-06_15-35-13_thsd_5.5": restart_hours[:6],
     },
     "RCC00100": {
-        "RCC00100_L4_W2_2026-02-16_11-06-25_thsd_5": restart_hours[6:18],
+        "RCC00100_L4_W2_2026-02-16_11-06-25_thsd_5": restart_hours[6:18], # restart_hours[:18], # 
     },
+    "RCC00102": {
+        "RCC00102_L4_W2_2026-03-06_16-07-45_thsd_5.5": restart_hours[10:18],
+        "RCC00102_L4_W2_2026-03-09_15-43-10_thsd_5.5": restart_hours[:5],
+    },
+    "RCC00103": {
+        "RCC00103_L4_W2_2026-03-16_13-05-41_thsd_5.5": restart_hours[:12],
+    },
+    "RCC00105": {
+        "RCC00105_L4_W2_2026-04-11_09-59-16_thsd_5.5": restart_hours[:13],
+    },
+    "RCC00106": {
+        # "RCC00106_L4_W2_2026-04-17_14-01-51_thsd_4.5": ["4_8"] + restart_hours[4:13] + ["56_60", "60_64", "68_72"],
+        "RCC00106_L4_W2_2026-04-17_14-01-51_thsd_4.5": restart_hours[:12], # [:18],
+    }
 }
 
 pre_ladder_blocks = {
@@ -102,8 +116,20 @@ pre_ladder_blocks = {
         "RCC00098_L1_W2_2026-02-10_15-17-40_thsd_5.5": ["44_48", "48_52", "52_56"], # 52_56 ended at 22:17:44 of the previous night. Recording during the night / morning before ladder was really unstable
     },
     "RCC00100": {
-        "RCC00100_L4_W2_2026-02-16_11-06-25_thsd_5": restart_hours[6:18],
+        "RCC00100_L4_W2_2026-02-16_11-06-25_thsd_5": restart_hours[14:18],
     },
+    "RCC00102": {
+        "RCC00102_L4_W2_2026-03-09_15-43-10_thsd_5.5": restart_hours[1:5],
+    },
+    "RCC00103": {
+        "RCC00103_L4_W2_2026-03-16_13-05-41_thsd_5.5": restart_hours[8:12],
+    },
+    "RCC00105": {
+        "RCC00105_L4_W2_2026-04-11_09-59-16_thsd_5.5": restart_hours[8:13],
+    },
+    "RCC00106": {
+        "RCC00106_L4_W2_2026-04-17_14-01-51_thsd_4.5": ["44_48", "48_52", "56_60", "60_64", "68_72"],
+    }
 }
 
 

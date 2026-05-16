@@ -13,6 +13,7 @@ rcParams["ps.fonttype"] = 42
 rcParams["svg.fonttype"] = "none"  # Keep SVG text selectable
 
 import matplotlib.patches as patches
+from matplotlib.lines import Line2D
 import statistics
 import seaborn as sns
 import textwrap
@@ -237,6 +238,40 @@ def get_rung_matching_stats(cd, threshold = 10):
     rung_match_prop = rung_match_time / (cd["cross_end"] - cd["cross_start"])
     return num_rung_matched, rung_match_time, rung_match_prop
 
+# Old version before May 7th 2026
+# def unmix_and_anneal_touch(cd, unmix_thsd=30, anneal_thsd = 50, shortest_touch = 50):
+#     if "right_to_left" in cd["direction"]:
+#         l_touch = [x[:] for x in cd["touch_interval_0x5B"]][::-1]
+#         r_touch = [x[:] for x in cd["touch_interval_0x5A"]][::-1]
+#     else:
+#         l_touch = [x[:] for x in cd["touch_interval_0x5A"]]
+#         r_touch = [x[:] for x in cd["touch_interval_0x5B"]]
+#     for rungNum in range(10):
+#         # remove excessively short touches
+#         l_rung = [x for x in l_touch[rungNum] if x[1]-x[0] > shortest_touch]
+#         r_rung = [x for x in r_touch[rungNum] if x[1]-x[0] > shortest_touch]    
+#         if len(l_rung) == 1 and len(r_rung) == 1:
+#             # touch unmixing
+#             if abs(l_rung[0][0]-r_rung[0][0]) <= unmix_thsd: # starts very close
+#                 durations = (l_rung[0][1]-l_rung[0][0]+1, r_rung[0][1]-r_rung[0][0]+1) # add 1 to prevent division by 0
+#                 if durations[0] / durations[1] > 1.7: # A rung touch much longer
+#                     r_touch[rungNum] = [] # throw away short right side touch
+#                 elif durations[1] / durations[0] > 1.7: # B rung touch much longer
+#                     l_touch[rungNum] = [] # throw away short left side touch
+#             # touch annealing
+#             if abs(l_rung[0][1]-r_rung[0][0]) <= anneal_thsd: # left side touch ends right when right side touch starts
+#                 # take out A touch, and make B touch starts whenever A starts
+#                 r_touch[rungNum] = [(l_rung[0][0], r_rung[0][1])]
+#                 l_touch[rungNum] = []
+#             elif abs(r_rung[0][1]-l_rung[0][0]) <= anneal_thsd: # right side touch ends right when left side touch starts
+#                 # take out B touch, and make A touch starts whenever B starts
+#                 l_touch[rungNum] = [(r_rung[0][0], l_rung[0][1])]
+#                 r_touch[rungNum] = []
+#         else:
+#             l_touch[rungNum] = l_rung
+#             r_touch[rungNum] = r_rung
+#     return l_touch, r_touch
+
 def unmix_and_anneal_touch(cd, unmix_thsd=30, anneal_thsd = 50, shortest_touch = 50):
     if "right_to_left" in cd["direction"]:
         l_touch = [x[:] for x in cd["touch_interval_0x5B"]][::-1]
@@ -249,13 +284,24 @@ def unmix_and_anneal_touch(cd, unmix_thsd=30, anneal_thsd = 50, shortest_touch =
         l_rung = [x for x in l_touch[rungNum] if x[1]-x[0] > shortest_touch]
         r_rung = [x for x in r_touch[rungNum] if x[1]-x[0] > shortest_touch]    
         if len(l_rung) == 1 and len(r_rung) == 1:
-            # touch unmixing
+            # touch unmixing 1, starts very close
             if abs(l_rung[0][0]-r_rung[0][0]) <= unmix_thsd: # starts very close
                 durations = (l_rung[0][1]-l_rung[0][0]+1, r_rung[0][1]-r_rung[0][0]+1) # add 1 to prevent division by 0
-                if durations[0] / durations[1] > 1.7: # A rung touch much longer
+                if durations[0] / durations[1] > 1.5: # A rung touch much longer
                     r_touch[rungNum] = [] # throw away short right side touch
-                elif durations[1] / durations[0] > 1.7: # B rung touch much longer
+                elif durations[1] / durations[0] > 1.5: # B rung touch much longer
                     l_touch[rungNum] = [] # throw away short left side touch
+            # touch unmixing 2, ends very close:
+            if abs(l_rung[0][1]-r_rung[0][1]) <= unmix_thsd // 2: # ends VERY VERY close
+                touched = (min([l_rung[0][0], r_rung[0][0]]),
+                           max([l_rung[0][1], r_rung[0][1]]))
+                # side assigned to the one that left last
+                if l_rung[0][1] > r_rung[0][1]: # left ends last:
+                    r_touch[rungNum] = []
+                    l_touch[rungNum] = [touched]
+                elif l_rung[0][1] < r_rung[0][1]: # right ends last:
+                    r_touch[rungNum] = [touched]
+                    l_touch[rungNum] = []
             # touch annealing
             if abs(l_rung[0][1]-r_rung[0][0]) <= anneal_thsd: # left side touch ends right when right side touch starts
                 # take out A touch, and make B touch starts whenever A starts
@@ -269,6 +315,7 @@ def unmix_and_anneal_touch(cd, unmix_thsd=30, anneal_thsd = 50, shortest_touch =
             l_touch[rungNum] = l_rung
             r_touch[rungNum] = r_rung
     return l_touch, r_touch
+
 
 def build_collapsed_touch_count_array(cd):
     cs = cd["cross_start"]
@@ -496,9 +543,6 @@ def gen_graph_less(filled_arr, num_samples, num_rungs, tmin, cd, buffer = 500,
         ax.legend(handles, labels, loc='center left', bbox_to_anchor=(1, 0.5), frameon=False)
     sns.despine()
     ax.tick_params(axis='both', which='major', labelsize=12)
-
-import matplotlib.patches as patches
-from matplotlib.lines import Line2D
 
 def gen_graph_rect(filled_arr, num_samples, num_rungs, fig_size=[8,4], ax=None, has_legend = True):
     if ax is None:

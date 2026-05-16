@@ -42,11 +42,19 @@ FILTER_REGISTRY = {
     "col_above_x": get_col_above_x,
 }
 
-def filter_df(df, filter_dict):
+# def filter_df(df, filter_dict):
+#     mask = np.ones(len(df), dtype=bool)
+#     for filter_name, params in filter_dict.items():
+#         filter_fn = FILTER_REGISTRY[filter_name]
+#         mask &= filter_fn(df, **params)
+#     return df[mask]
+
+def filter_df(df, filter_list):
     mask = np.ones(len(df), dtype=bool)
-    for filter_name, params in filter_dict.items():
-        filter_fn = FILTER_REGISTRY[filter_name]
-        mask &= filter_fn(df, **params)
+
+    for filter_name, params in filter_list:
+        mask &= FILTER_REGISTRY[filter_name](df, **params)
+
     return df[mask]
 
 animals = list(baseline_blocks.keys())

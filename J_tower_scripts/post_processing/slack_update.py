@@ -19,9 +19,10 @@ cage2_animal = "empty"
 cage3_animal = "RCC00107"
 cage4_animal = "RCC00109"
 cage5_animal = "empty"
-cage6_animal = "RCC00106Ladder"
+cage6_animal = "empty"
 
 animals = [cage1_animal, cage6_animal, cage3_animal, cage4_animal]
+animals = [a for a in animals if a != "empty"]
 ephys_animals = {x:{} for x in animals if "Ladder" in x}
 
 for animal in ephys_animals:

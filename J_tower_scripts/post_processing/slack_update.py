@@ -14,7 +14,7 @@ os.environ['NUMEXPR_NUM_THREADS'] = NCPU
 os.environ['OMP_NUM_THREADS'] = NCPU
 
 base = "/media/bs007r"
-cage1_animal = "RCC00099"
+cage1_animal = "empty"
 cage2_animal = "empty"
 cage3_animal = "RCC00107"
 cage4_animal = "RCC00109"

@@ -73,7 +73,7 @@ def too_far_apart(touch1, touch2, dist = 2):
 def flatten(list_of_lists):
     return [item for sublist in list_of_lists for item in sublist]
 
-def get_gait_touch(cd):
+def get_gait_touch(cd, min_duration = 60):
     touch_list = []
     for side in ["A", "B"]:
         for rungNum, rungTouch in enumerate(cd[f"unmixed_touch_0x5{side}"]):
@@ -85,7 +85,7 @@ def get_gait_touch(cd):
                     "side" : side,
                     "rungNum" : rungNum
                 }
-                if touch_dict["duration"] >= 60:
+                if touch_dict["duration"] >= min_duration:
                     touch_list.append(touch_dict)
     touch_list = sorted(touch_list, key=lambda x: x['start'])
     # touch_list = touch_annealing(touch_list)

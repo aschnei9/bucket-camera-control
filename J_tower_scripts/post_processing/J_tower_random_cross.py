@@ -39,7 +39,7 @@ os.environ['NUMEXPR_NUM_THREADS'] = NCPU
 os.environ['OMP_NUM_THREADS'] = NCPU
 
 BASE_DIR    = "/media/bs007r"
-ANIMALS     = ["RCC00099", "RCC00107", "RCC00109", "RCC00106"]
+ANIMALS     = ["RCC00107", "RCC00109"]
 HOURS_BACK  = 4
 TMP_DIR     = "/tmp"
 RUN_EVERY_H = 4
@@ -80,7 +80,6 @@ def parse_sample_range_from_name(basename: str):
     if not m:
         raise RuntimeError(f"Cannot parse sample range from mp4 name: {basename}")
     return int(m.group(1)), int(m.group(2))
-
 
 def find_matching_rungtouch_file(rung_dir: str, animal: str, cross_dt: datetime) -> str:
     pat = re.compile(

@@ -544,7 +544,7 @@ def gen_graph_less(filled_arr, num_samples, num_rungs, tmin, cd, buffer = 500,
     sns.despine()
     ax.tick_params(axis='both', which='major', labelsize=12)
 
-def gen_graph_rect(filled_arr, num_samples, num_rungs, fig_size=[8,4], ax=None, has_legend = True):
+def gen_graph_rect(filled_arr, num_samples, num_rungs, fig_size=[8,4], ax=None, has_legend = True, labs = ["A side", "B side"]):
     if ax is None:
         fig, ax = plt.subplots(figsize=fig_size)
     
@@ -590,13 +590,14 @@ def gen_graph_rect(filled_arr, num_samples, num_rungs, fig_size=[8,4], ax=None, 
                 ax.add_patch(rect)
             
     legend_elements = [
-        Line2D([0], [0], color='red', lw=6, label='Left'),
-        Line2D([0], [0], color='blue', lw=6, label='Right')
+        Line2D([0], [0], color='red', lw=6, label=labs[0]),
+        Line2D([0], [0], color='blue', lw=6, label=labs[1])
     ]
     if has_legend:
         ax.legend(handles=legend_elements, loc='center left', bbox_to_anchor=(1, 0.5), frameon=False)
     # ax.axvline(x=filled_arr.shape[1], color='red', linewidth=1)
     return ax
+
 
 def inspect_cross_less(all_crosses, idx, data = "unmixed_touch", ax = None, has_legend = True,
                        shade_thsd = False, fig_size = [4,4], buffer = 500):

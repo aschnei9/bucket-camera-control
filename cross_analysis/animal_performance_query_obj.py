@@ -42,19 +42,10 @@ FILTER_REGISTRY = {
     "col_above_x": get_col_above_x,
 }
 
-# def filter_df(df, filter_dict):
-#     mask = np.ones(len(df), dtype=bool)
-#     for filter_name, params in filter_dict.items():
-#         filter_fn = FILTER_REGISTRY[filter_name]
-#         mask &= filter_fn(df, **params)
-#     return df[mask]
-
 def filter_df(df, filter_list):
     mask = np.ones(len(df), dtype=bool)
-
     for filter_name, params in filter_list:
         mask &= FILTER_REGISTRY[filter_name](df, **params)
-
     return df[mask]
 
 animals = list(baseline_blocks.keys())
@@ -266,37 +257,38 @@ prey_capture_performance_dict = {
     "last strike duration slope": {
         "RCC00036": 4.287, "RCC00040": 2.469, "RCC00042": 1.761, "RCC00043": 1.498, "RCC00052": 3.645, "RCC00059": 2.743,
         "RCC00083": 3.746, "RCC00094": 5.737, "RCC00095": 1.783, "RCC00098": 1.990, "RCC00100": 1.561, "RCC00103": 5.138,
-        "RCC00105": 3.438,
+        "RCC00105": 3.438, "RCC00108": 1.847,
     },
     "last strike duration learned trial num": {
         "RCC00036": 10, "RCC00040": 15, "RCC00042": 18, "RCC00043": 11, "RCC00052": 10, "RCC00059": 10,
         "RCC00083": 8,  "RCC00094": 6,  "RCC00095": 12, "RCC00098": 10, "RCC00100": 8,  "RCC00103": 7,
-        "RCC00105": 10,
+        "RCC00105": 10, 'RCC00108': 16,
     },
     "last strike duration exponential tau": {
         'RCC00036': 0.241, 'RCC00040': 0.136, 'RCC00042': 0.11, 'RCC00043': 0.283, 'RCC00052': 0.216, 'RCC00059': 0.235,
         'RCC00083': 0.199, 'RCC00094': 0.379, 'RCC00095': 0.219, 'RCC00098': 0.207, 'RCC00100': 0.218, 'RCC00103': 0.298,
-        'RCC00105': 0.222,
+        'RCC00105': 0.222, 'RCC00108': 0.120,
     },
     "prey capture duration slope": {
         'RCC00036': 0.079, 'RCC00040': 0.093, 'RCC00042': 0.075, 'RCC00043': 0.141, 'RCC00052': 0.344, 'RCC00059': 0.028,
         'RCC00083': 0.175, 'RCC00094': 0.624, 'RCC00095': 0.081, 'RCC00098': 0.506, 'RCC00100': 0.07, 'RCC00103': 0.322,
-        "RCC00105": 0.066,
+        "RCC00105": 0.066, 'RCC00108': 0.059,
     },
     "prey capture duration learned trial num": {
         'RCC00036': 10, 'RCC00040': 14, 'RCC00042': 15, 'RCC00043': 9, 'RCC00052': 4, 'RCC00059': 22,
         'RCC00083': 10, 'RCC00094': 4, 'RCC00095': 16, 'RCC00098': 4, 'RCC00100': 22, 'RCC00103': 6,
-        "RCC00105": 18
+        "RCC00105": 18, 'RCC00108': 11,
     },
     "prey capture duration exponential tau": {
         'RCC00036': 0.103, 'RCC00040': 0.073, 'RCC00042': 0.089, 'RCC00043': 0.254, 'RCC00052': 0.5,  'RCC00059': 0.023,
         'RCC00083': 0.224, 'RCC00094': 0.401, 'RCC00095': 0.143, 'RCC00098': 0.371, 'RCC00100': 0.019,'RCC00103': 0.325,
-        "RCC00105": 0.127
+        "RCC00105": 0.127, 'RCC00108': 0.185,
     },
     "prey capture duration exponential tau exclude failed trials": {
         'RCC00036': 0.143, 'RCC00040': 0.107, 'RCC00042': 0.165, 'RCC00043': 0.247, 'RCC00052': 0.5, 'RCC00059': 0.061,
         'RCC00083': 0.27, 'RCC00094': 0.5, 'RCC00095': 0.072, 'RCC00098': 0.236, 'RCC00100': 0.0, 'RCC00103': 0.325,
-        'RCC00105': 0.042}
+        'RCC00105': 0.042, 'RCC00108': 0.125,
+    },
 }
 
 class AnimalPerformance:
@@ -397,6 +389,11 @@ class AnimalPerformance:
         # reorganize the df, prevent warning: PerformanceWarning: DataFrame is highly fragmented
         self.summary_df = self.summary_df.copy()
         return 0
+
+    def dist_to_last_n_key(self, last_n): # do this becasue this will be used many times
+        return f"min_dist_to_last_{last_n}_crosses" # version 1
+        # return f"min_dist_to_last_{last_n}_crosses_prop"
+        # return f"min_dist_to_{int(last_n)}_crosses_before_1400"
     
     def _compute_metric(self, query_str: str) -> pd.Series:
         """Compute metric based on query_str."""
@@ -504,7 +501,7 @@ class AnimalPerformance:
         elif query_type == 'similarity first percentile':
             print(f"computing {query_str}")
             percentile, last_n = int(params['percentile']), int(params['last_n'])
-            key = f"min_dist_to_last_{last_n}_crosses"
+            key = self.dist_to_last_n_key(last_n)
             
             cross_idxs, percentile_values = [], []
             for animal in self.animals:
@@ -529,7 +526,7 @@ class AnimalPerformance:
         # reach 3 15th percentile similarity to last-100 in 20 crosses
         elif query_type == 'similarity window percentile':
             percentile, win, thsd, last_n = int(params['percentile']), int(params['window']), int(params['threshold']), int(params['last_n'])
-            key = f"min_dist_to_last_{last_n}_crosses"
+            key = self.dist_to_last_n_key(last_n)
             first_query = f"first {percentile}th percentile similarity to last-{last_n}" # return index
             duration_query = f"{key}_{percentile}th_percentile_value" # return actual values
             if params['conditions']:
@@ -560,7 +557,7 @@ class AnimalPerformance:
         elif query_type == 'similarity first absolute':
             print(f"computing {query_str}")
             sim_thsd, last_n = float(params['absolute_similarity']), int(params['last_n'])
-            key = f"min_dist_to_last_{last_n}_crosses"
+            key = self.dist_to_last_n_key(last_n)
             cross_idxs = []
             for animal in self.animals:
                 if animal in self.all_crosses:
@@ -581,7 +578,7 @@ class AnimalPerformance:
         # reach 3 below 10 similarity to last-100 in 20 crosses
         elif query_type == 'similarity window absolute':
             sim_thsd, win, count_thsd, last_n = float(params['absolute_similarity']), int(params['window']), int(params['threshold']), int(params['last_n'])
-            key = f"min_dist_to_last_{last_n}_crosses"
+            key = self.dist_to_last_n_key(last_n)
             cross_idxs = []
             for animal in self.animals:
                 if animal in self.all_crosses:

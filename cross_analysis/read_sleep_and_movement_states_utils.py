@@ -106,33 +106,54 @@ def quick_clean_movement_trace(movement_trace, max_value=48):
         trace[problem_mask] = valid_mean
     return trace
 
-def extract_movement_datetime(filename):
-    """Extract datetime from filename like RCC00045_bucket_e3v810a-20250617T033011-043012DLC..."""
-    # Extract the timestamp part (e.g., 20250617T033011)
-    match = re.search(r'(\d{8}T\d{6})', filename)
-    if match:
-        return datetime.strptime(match.group(1), '%Y%m%dT%H%M%S')
-    print(f"ERORR: I cannot find timestamp from {filename}")
-    return None
+def extract_movement_datetime_range(filename):
+    """Extract start (and optionally end) datetime from filename.
 
-def load_movement_trace(full_movement_trace_npy, max_pixel_change_per_sec=720, trunk_sec = 10):
+    Handles two formats:
+    - RCC00036_hlab_e3v819e-20250513T085305-092851DLC... (start-end)
+    - RCC00052_bucket_e3v810a-20250801T233332DLC...      (start only)
+    """
+    match = re.search(r'(\d{8})T(\d{6})-(\d{6})', filename)
+    if match:
+        date_str, start_str, end_str = match.groups()
+        start_dt = datetime.strptime(date_str + start_str, '%Y%m%d%H%M%S')
+        end_dt = datetime.strptime(date_str + end_str, '%Y%m%d%H%M%S')
+        if end_dt < start_dt:
+            end_dt += timedelta(days=1)
+        return start_dt, end_dt
+
+    match = re.search(r'(\d{8})T(\d{6})', filename)
+    if match:
+        date_str, start_str = match.groups()
+        start_dt = datetime.strptime(date_str + start_str, '%Y%m%d%H%M%S')
+        return start_dt, None
+
+    print(f"ERROR: I cannot find timestamp from {filename}")
+    return None, None
+
+def load_movement_trace(full_movement_trace_npy, max_pixel_change_per_sec=720, trunk_sec = 10, verbose = 0):
     '''
     max_pixel_change_per_sec = 720 is based on the assumption that the fastest mouse cross the cage from one end to the other in 1 second.
     In hlab cages, the length of the cage is about 720 pixels.
     
     full_movement_trace_npy looks like this:
     RCC00045_bucket_e3v810a-20250617T033011-043012DLC_resnet50_bucket_frame_labellingJul15shuffle1_1030000_full_movement_trace.npy
-    its labelled mp4 looks like this:
-    RCC00045_bucket_e3v810a-20250614T112922-122923DLC_resnet50_bucket_frame_labellingJul15shuffle1_1030000_labeled.mp4
     '''
-    video_path = full_movement_trace_npy.replace("full_movement_trace.npy", "labeled.mp4")
-    cap = cv2.VideoCapture(video_path)
-    fps = cap.get(cv2.CAP_PROP_FPS)
-    cap.release()
+    start_time, end_time = extract_movement_datetime_range(full_movement_trace_npy)
+    movement_trace = np.load(full_movement_trace_npy)
+    
+    if end_time:
+        total_seconds = (end_time - start_time).total_seconds()
+        fps = round(len(movement_trace) / total_seconds)
+    else:
+        fps = 15 # default frame rate
+        total_seconds = round(len(movement_trace) / fps)
 
+    if verbose:
+        print(start_time, end_time, total_seconds, movement_trace.shape)
+    
     # movement
     max_pixel_change_per_frame = max_pixel_change_per_sec / fps
-    movement_trace = np.load(full_movement_trace_npy)
     clean_move_trc = quick_clean_movement_trace(movement_trace, max_pixel_change_per_frame)
 
     # Trunking
@@ -144,12 +165,8 @@ def load_movement_trace(full_movement_trace_npy, max_pixel_change_per_sec=720, t
     reshaped = truncated.reshape(n_trunks, frames_per_trunk)
     trunk_sums = reshaped.sum(axis=1)
     
-    # Create time array
-    start_time = extract_movement_datetime(full_movement_trace_npy)
-    times = [start_time + timedelta(seconds=i * trunk_sec) for i in range(n_trunks)]
-    
     return pd.DataFrame({
-        'time': times,
+        'time': [start_time + timedelta(seconds=i * trunk_sec) for i in range(n_trunks)], # the times array
         'num_pixel_travelled': trunk_sums
     })
 

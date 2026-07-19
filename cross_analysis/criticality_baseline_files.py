@@ -9,13 +9,13 @@ Blocks with a lot of cut off, or noisy blocks that are not yet cleaned are remov
 '''
 baseline_blocks = {
     "RCC00036": {
-        "RCC00036_L1_W2_2025-05-10_12-42-26_thsd_5": restart_hours[:5],
+        "RCC00036_L1_W2_2025-05-10_12-42-26_thsd_5": restart_hours[4:5],
         "RCC00036_L1_W2_2025-05-11_08-03-17_thsd_5": restart_hours[:2],
         "RCC00036_L1_W2_2025-05-11_14-48-09_thsd_5": restart_hours[:11], # last 3 needs to be cleaned
     },
     "RCC00040": {
         "RCC00040_L5_W2_2025-05-10_12-42-11_thsd_5": restart_hours[:3],
-        "RCC00040_L5_W2_2025-05-11_14-47-54_thsd_5": restart_hours[:6],
+        "RCC00040_L5_W2_2025-05-11_14-47-54_thsd_5": restart_hours[:7],
     },
     "RCC00041": {
         "RCC00041_L1_W2_2025-05-10_12-42-42_thsd_5": ['0_4'], # restart RCC00041_L1_W2_2025-05-10_12-42-42 all bad
@@ -23,13 +23,14 @@ baseline_blocks = {
         "RCC00041_L1_W2_2025-05-11_14-48-24_thsd_5": ['0_4', '4_8', '16_20', '20_24', '24_28', '28_32', '32_36', '40_44'],
     },
     "RCC00042": {
-        "RCC00042_L5_W2_2025-05-27_17-19-41_thsd_5": restart_hours[:5]
+        "RCC00042_L5_W2_2025-05-27_17-19-41_thsd_5": restart_hours[:6]
     },
     "RCC00043": {
         "RCC00043_L1_W2_2025-05-27_17-19-57_thsd_4.5": ['16_20', '20_24'], # need to check 12_16
     },
     "RCC00045": {
         "RCC00045_L5_W2_2025-06-10_16-03-39_thsd_5": restart_hours[:6],
+        "RCC00045_L5_W2_2025-06-11_16-45-01_thsd_5": ['0_4'],
     },
     "RCC00052": {
         # restart RCC00052_L1_W2_2025-07-18_10-57-10 all bad
@@ -39,7 +40,7 @@ baseline_blocks = {
         "RCC00053_L5_W2_2025-07-18_13-07-41_thsd_4.5": ['12_16', '16_20', '20_24', '24_28']
     },
     "RCC00058": {
-        "RCC00058_L5_W2_2025-09-08_15-07-28_thsd_5": restart_hours[:6] # ['0_4', '12_16', '16_20', '20_24', '40_44', '44_48']
+        "RCC00058_L5_W2_2025-09-08_15-07-28_thsd_5": restart_hours[:7],
     },
     "RCC00059": {
         "RCC00059_L5_W2_2025-09-16_11-24-34_thsd_5": restart_hours[4:13],
@@ -138,6 +139,53 @@ pre_ladder_blocks = {
     }
 }
 
+pre_prey_caputre_pre_trial_blocks = {
+    "RCC00036": { "RCC00036_L1_W2_2025-05-11_14-48-09_thsd_5": ["32_36", "36_40", "40_44"]}, # all good
+    "RCC00040": {"RCC00040_L5_W2_2025-05-11_14-47-54_thsd_5": restart_hours[3:7]}, # all good
+    "RCC00041": {"RCC00041_L5_W2_2025-05-19_11-28-39_thsd_5": restart_hours[4:7]}, # not sleep scored yet, waiting for DLC
+    "RCC00042": {"RCC00042_L5_W2_2025-05-27_17-19-41_thsd_5": restart_hours[2:6]}, # all good
+    "RCC00043": {
+        "RCC00043_L5_W2_2025-06-03_09-47-42_thsd_4.5": ['16_20', '20_24'], # waiting for DLC, not sleep scored yet.
+        "RCC00043_L5_W2_2025-06-04_10-28-06_thsd_4.5": ["0_4"]
+    },
+    "RCC00045": {
+        "RCC00045_L5_W2_2025-06-10_16-03-39_thsd_5": restart_hours[3:6],  # all good
+        "RCC00045_L5_W2_2025-06-11_16-45-01_thsd_5": ['0_4'],
+    },
+    "RCC00052": {"RCC00052_L5_W2_2025-07-27_16-00-06_thsd_5": restart_hours[3:6],}, # sleep score done, not check quality yet
+    "RCC00053": {
+        # didn't hunt. Accidentlly sac before the ladder task
+        "RCC00053_L5_W2_2025-07-18_13-07-41_thsd_4.5": ['20_24', '24_28'],
+        "RCC00053_L5_W2_2025-07-20_10-39-14_thsd_4.5": ["0_4"],
+    },
+    "RCC00058": {"RCC00058_L5_W2_2025-09-08_15-07-28_thsd_5": restart_hours[3:7]},
+    "RCC00059": {"RCC00059_L5_W2_2025-09-16_11-24-34_thsd_5": restart_hours[10:13]},
+    "RCC00083": {"RCC00083_L5_W2_2025-11-12_14-41-13_thsd_5.5": restart_hours[10:13]},
+    "RCC00094": {"RCC00094_L5_W2_2026-01-02_13-35-30_thsd_5.5": restart_hours[10:13]},
+    "RCC00095": {
+        "RCC00095_L1_W2_2026-01-26_12-00-35_thsd_5": ["60_64", "64_68"], # mouse on ladder
+        "RCC00095_L1_W2_2026-01-26_12-00-35_thsd_5": ["0_4"],
+    },
+    "RCC00098": {"RCC00098_L1_W2_2026-02-06_15-35-13_thsd_5.5": restart_hours[3:6],},
+    "RCC00100": {"RCC00100_L1_W2_2026-03-03_15-25-12_thsd_5": ["0_4", "4_8", "20_24"]}, # 8_12, 12_16, 16_20 is noisy
+    "RCC00102": {
+        "RCC00102_L4_W2_2026-03-16_13-05-25_thsd_5.5": ["40_44", "44_48"], # mouse on ladder
+        "RCC00102_L4_W2_2026-03-18_12-47-30_thsd_5.5": ["0_4"],
+    },
+    "RCC00103": {
+        "RCC00103_L4_W2_2026-03-22_18-11-07_thsd_5.5": ["56_60", "60_64"], # mouse on ladder
+        "RCC00103_L4_W2_2026-03-25_08-18-39_thsd_5.5": ["0_4", "4_8"], # mouse on ladder
+    },
+    "RCC00105": {
+        "RCC00105_L4_W2_2026-04-17_14-01-36_thsd_5.5": ["60_64", "64_68"], # mouse on ladder
+        "RCC00105_L5_W2_2026-04-20_10-52-50_thsd_5.5": ["0_4"],
+    },
+    "RCC00106": {
+        "RCC00106_L4_W2_2026-04-25_18-12-59_thsd_5": ["36_40", "40_44"], # mouse on ladder
+        "RCC00106_L4_W2_2026-04-28_12-45-43_thsd_5": ["0_4"]
+    },
+    "RCC00108": {"RCC00108_L4_W2_2026-05-13_16-30-02_thsd_5": ["60_64", "64_68", "68_72"]}
+}
 
 # # restarts before prey capture
 # restarts = ["RCC00036_L1_W2_2025-05-10_12-42-26_thsd_5", "RCC00040_L5_W2_2025-05-10_12-42-11_thsd_5", "RCC00041_L1_W2_2025-05-16_14-49-13_thsd_5",

@@ -14,14 +14,14 @@ os.environ['NUMEXPR_NUM_THREADS'] = NCPU
 os.environ['OMP_NUM_THREADS'] = NCPU
 
 base = "/media/bs007r"
-cage1_animal = "empty"
-cage2_animal = "empty"
-cage3_animal = "RCC00107"
-cage4_animal = "RCC00109"
+cage1_animal = "RCC00115"
+cage2_animal = "RCC00116"
+cage3_animal = "RCC00117"
+cage4_animal = "RCC00118"
 cage5_animal = "empty"
 cage6_animal = "empty"
 
-animals = [cage1_animal, cage6_animal, cage3_animal, cage4_animal]
+animals = [cage1_animal, cage2_animal, cage6_animal, cage3_animal, cage4_animal]
 animals = [a for a in animals if a != "empty"]
 ephys_animals = {x:{} for x in animals if "Ladder" in x}
 

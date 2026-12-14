@@ -2,9 +2,18 @@ from datetime import datetime
 import subprocess
 import threading
 import socket
+import shutil
 import pytz
 import smbus2
 import time
+import os
+
+import smbclient
+
+KERMIT_SERVER = "kermit.med.yale.internal"
+KERMIT_SHARE = "kermit"
+KERMIT_CREDENTIALS_FILE = os.path.join(os.path.dirname(__file__), ".kermit_credentials")
+_kermit_session_ready = False
 
 timezone = pytz.timezone('America/Chicago')
 
@@ -55,6 +64,48 @@ def upload_file(file, log_file, destination, remove=True):
     upload_thread = threading.Thread(target=upload_file_helper, args=(file, log_file, destination, remove))
     upload_thread.start()
     upload_thread.join() # Ensure the main thread waits for the upload to complete
+
+def _kermit_credentials():
+    creds = {}
+    with open(KERMIT_CREDENTIALS_FILE) as f:
+        for line in f:
+            if "=" in line:
+                key, value = line.strip().split("=", 1)
+                creds[key] = value
+    return creds["username"], creds["password"]
+
+def _ensure_kermit_session():
+    global _kermit_session_ready
+    if not _kermit_session_ready:
+        username, password = _kermit_credentials()
+        smbclient.register_session(KERMIT_SERVER, username=username, password=password)
+        _kermit_session_ready = True
+
+def upload_file_smb_helper(file, log_file, remote_subdir, remove=True):
+    remote_dir = f"\\\\{KERMIT_SERVER}\\{KERMIT_SHARE}\\{remote_subdir}"
+    remote_path = f"{remote_dir}\\{os.path.basename(file)}"
+    try:
+        _ensure_kermit_session()
+        smbclient.makedirs(remote_dir, exist_ok=True)
+        with open(file, "rb") as src, smbclient.open_file(remote_path, mode="wb") as dst:
+            shutil.copyfileobj(src, dst, length=1024 * 1024)
+        msg = f"{file} uploaded successfully to {remote_path}"
+        if remove:
+            os.remove(file)
+            write_log(log_file, f"{msg}. Removed!!! \n")
+        else:
+            write_log(log_file, f"{msg}.\n")
+    except Exception as e:
+        write_log(log_file, f"Failed to upload {file} to {remote_path}. Error: {e}\n")
+
+def upload_file_smb(file, log_file, remote_subdir, remove=True):
+    ''' Uploads to the Kermit SMB share in a background (non-blocking) thread, so a chunk
+    upload doesn't stall recording of the next chunk. Removes the local file only on success;
+    a failed upload leaves the file in place for the next run/manual retry to pick up.
+    Requires a KERMIT_CREDENTIALS_FILE (".kermit_credentials" next to this file, gitignored)
+    with two lines: "username=..." and "password=...". '''
+    upload_thread = threading.Thread(target=upload_file_smb_helper, args=(file, log_file, remote_subdir, remove), daemon=True)
+    upload_thread.start()
 
 MPR121_SOFTRESET = 0x80
 MPR121_ECR = 0x5E

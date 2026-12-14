@@ -4,6 +4,12 @@ sudo apt remove python3-rpi.gpio
 pip3 install rpi-lgpio --break-system-packages
 sudo raspi-config # change the keyboard option to US keyboard
 
+# for auto_utils.upload_file_smb (uploading finished video chunks to the Kermit share) - no sudo/mount needed
+pip3 install smbprotocol --break-system-packages
+# then create J_tower_scripts/.kermit_credentials (gitignored, chmod 600) with two lines:
+#   username=...
+#   password=...
+
 # create ssh key to upload
 ssh-keygen -t rsa -b 2048
 ssh-copy-id jimmy.zhong@marvin.wustl.edu

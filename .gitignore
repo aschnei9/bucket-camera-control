@@ -61,3 +61,6 @@ Temporary Items
 **/dcc_plots/
 
 **/slack_update_max.py
+
+# per-machine SMB credentials for J_tower_scripts/auto_utils.py's Kermit upload
+**/.kermit_credentials

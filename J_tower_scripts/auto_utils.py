@@ -14,6 +14,7 @@ KERMIT_SERVER = "kermit.med.yale.internal"
 KERMIT_SHARE = "kermit"
 KERMIT_CREDENTIALS_FILE = os.path.join(os.path.dirname(__file__), ".kermit_credentials")
 _kermit_session_ready = False
+_kermit_session_lock = threading.Lock()
 
 timezone = pytz.timezone('America/Chicago')
 
@@ -75,11 +76,16 @@ def _kermit_credentials():
     return creds["username"], creds["password"]
 
 def _ensure_kermit_session():
+    ''' Guarded by a lock: upload_file_smb fires one short-lived thread per file, and two
+    rotations' worth of files (video + per-frame CSV) can hit this within the same
+    instant, which raced on session registration (SpnegoError) before this lock. '''
     global _kermit_session_ready
     if not _kermit_session_ready:
-        username, password = _kermit_credentials()
-        smbclient.register_session(KERMIT_SERVER, username=username, password=password)
-        _kermit_session_ready = True
+        with _kermit_session_lock:
+            if not _kermit_session_ready:
+                username, password = _kermit_credentials()
+                smbclient.register_session(KERMIT_SERVER, username=username, password=password)
+                _kermit_session_ready = True
 
 def upload_file_smb_helper(file, log_file, remote_subdir, remove=True):
     remote_dir = f"\\\\{KERMIT_SERVER}\\{KERMIT_SHARE}\\{remote_subdir}"
@@ -103,9 +109,13 @@ def upload_file_smb(file, log_file, remote_subdir, remove=True):
     upload doesn't stall recording of the next chunk. Removes the local file only on success;
     a failed upload leaves the file in place for the next run/manual retry to pick up.
     Requires a KERMIT_CREDENTIALS_FILE (".kermit_credentials" next to this file, gitignored)
-    with two lines: "username=..." and "password=...". '''
+    with two lines: "username=..." and "password=...". Returns the Thread -- a daemon thread
+    is killed outright the instant the process exits, so a caller uploading at shutdown must
+    join() the returned thread (with a timeout) instead of just sleeping an arbitrary amount,
+    or the process can exit mid-upload and silently drop the file. '''
     upload_thread = threading.Thread(target=upload_file_smb_helper, args=(file, log_file, remote_subdir, remove), daemon=True)
     upload_thread.start()
+    return upload_thread
 
 MPR121_SOFTRESET = 0x80
 MPR121_ECR = 0x5E

@@ -1,4 +1,5 @@
 import csv
+import glob
 import os
 import random
 import sys
@@ -38,9 +39,13 @@ Differences from the old frame_trigger_bnc_sync.py this replaces:
   frames) that only cleared on a full process kill, so a hard exit + external supervisor
   relaunch (see bucket_video_watchdog.sh) is the recovery path, not an in-process retry.
 
-Known gap (not handled here): if the process is hard-killed by the watchdog or crashes, that
-run's in-progress video/CSV chunk is left on disk, unuploaded, until someone notices and
-uploads it manually -- there's no startup sweep for orphaned files from a prior run yet.
+Crash recovery (added after the 2026-12-15 FR review, BUCKET_VIDEO_REVIEW_2026-12-15.md):
+- Video and per-frame CSV are flushed about once a second, so a hard exit loses at most ~1s.
+- The run's events log and sync-edges CSV are uploaded as copies (local kept) at every chunk
+  rotation, so Kermit always has them up to the last rotation even if the run dies.
+- On startup, any files this animal left behind locally (a hard-killed run's last chunk and
+  its edges/events files, or uploads that failed) are uploaded before recording begins.
+- The watchdog drives the sync pin LOW before its hard exit.
 '''
 
 sync_pin = 21  # BCM -- same physical BNC connection as the old frame_trigger_bnc_sync.py
@@ -54,6 +59,8 @@ watchdog_timeout_s = 10.0  # a 30s smoke test already showed one isolated, recov
 # actually broken. 10s has comfortable margin above that while still being nowhere near
 # the ~95-minute real hang this needs to catch.
 watchdog_grace_s = 10.0  # ignore the watchdog until the camera has had time to actually start
+flush_every_n_frames = frame_rate  # ~1s of data at risk on a hard exit
+shutdown_upload_timeout_s = 300  # uploads retry up to 3x, so allow minutes, not seconds
 
 eastern = pytz.timezone('America/New_York')  # fixes the old script's hardcoded Chicago bug
 
@@ -107,6 +114,10 @@ def watchdog_worker():
     while not stop_event.is_set():
         if time.monotonic() - last_frame_monotonic > watchdog_timeout_s:
             log_event(f"WATCHDOG: no frame for >{watchdog_timeout_s}s, exiting for supervisor restart")
+            try:
+                GPIO.output(sync_pin, GPIO.LOW)
+            except Exception:
+                pass
             os._exit(1)  # hard exit -- let the external wrapper relaunch cleanly
         time.sleep(0.5)
 
@@ -139,12 +150,18 @@ class SplitFileOutput(Output):
             self.tsfile.close()
             upload_file_smb(finished_vidfile, log_file, kermit_dest)
             upload_file_smb(finished_tsfile, log_file, kermit_dest)
+            # copies, not moves: these files are still being appended to by this run
+            upload_file_smb(events_file, log_file, kermit_dest, remove=False)
+            upload_file_smb(edges_file, log_file, kermit_dest, remove=False)
             self._start_new_recording()
         self.frame_in_file += 1
         self.frame_global += 1
         sensor_boottime_us = (self.encoder.firsttimestamp + timestamp) if timestamp is not None else ""
         self.csv_writer.writerow([self.frame_in_file, self.frame_global, sensor_boottime_us, time.time()])
         self.vidfile.write(frame)
+        if self.frame_global % flush_every_n_frames == 0:
+            self.tsfile.flush()
+            self.vidfile.flush()
 
 
 def graceful_exit(picam2, output, pulse_thread):
@@ -168,7 +185,7 @@ def graceful_exit(picam2, output, pulse_thread):
         upload_file_smb(edges_file, log_file, kermit_dest),
     ]
     for t in upload_threads:
-        t.join(timeout=90)
+        t.join(timeout=shutdown_upload_timeout_s)
     print("Exiting bucket_video recording...")
     sys.exit(0)
 
@@ -182,7 +199,23 @@ except ValueError as e:
     print(f"Error: {e}")
     sys.exit(1)
 
+def sweep_leftover_files():
+    ''' Upload files a previous run of this animal left on disk. Must run before this run
+    creates any files of its own. Doesn't block recording; uploads continue in background. '''
+    patterns = [f"{animal_name}_bucket_*.h264", f"{animal_name}_bucket_*_sync_timestamp.csv",
+                f"{animal_name}_[0-9][0-9][0-9][0-9]-*_events.log",
+                f"{animal_name}_[0-9][0-9][0-9][0-9]-*_sync_edges.csv"]
+    leftovers = sorted({f for p in patterns for f in glob.glob(p)})
+    for f in leftovers:
+        upload_file_smb(f, log_file, kermit_dest)
+    return leftovers
+
+
+leftovers = sweep_leftover_files()
 log_event(f"Starting run {run_id}")
+if leftovers:
+    log_event(f"Uploading {len(leftovers)} leftover file(s) from earlier runs: {', '.join(leftovers)}")
+    print(f"Uploading {len(leftovers)} leftover file(s) from earlier runs in the background")
 
 pulse_thread = threading.Thread(target=pulse_worker, daemon=True)
 pulse_thread.start()

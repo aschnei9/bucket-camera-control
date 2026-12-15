@@ -87,22 +87,51 @@ def _ensure_kermit_session():
                 smbclient.register_session(KERMIT_SERVER, username=username, password=password)
                 _kermit_session_ready = True
 
-def upload_file_smb_helper(file, log_file, remote_subdir, remove=True):
+def _reset_kermit_session():
+    ''' Drop cached SMB connections so the next attempt reconnects from scratch. A dropped
+    tree/session (e.g. STATUS_NETWORK_NAME_DELETED) otherwise stays cached and every retry
+    fails the same way. Other in-flight uploads on the same connection may fail too; they
+    retry themselves. '''
+    global _kermit_session_ready
+    with _kermit_session_lock:
+        try:
+            smbclient.reset_connection_cache()
+        except Exception:
+            pass
+        _kermit_session_ready = False
+
+def upload_file_smb_helper(file, log_file, remote_subdir, remove=True, attempts=3, retry_wait_s=10):
+    ''' Copies to "<name>.part" on Kermit, checks the remote size matches the local size, then
+    renames to the final name -- so a final-named file on Kermit is always complete (a failed
+    transfer can only ever leave a .part behind). Retries with a fresh connection on failure.
+    The local file is removed only after a verified upload. Returns True on success. '''
     remote_dir = f"\\\\{KERMIT_SERVER}\\{KERMIT_SHARE}\\{remote_subdir}"
     remote_path = f"{remote_dir}\\{os.path.basename(file)}"
-    try:
-        _ensure_kermit_session()
-        smbclient.makedirs(remote_dir, exist_ok=True)
-        with open(file, "rb") as src, smbclient.open_file(remote_path, mode="wb") as dst:
-            shutil.copyfileobj(src, dst, length=1024 * 1024)
-        msg = f"{file} uploaded successfully to {remote_path}"
-        if remove:
-            os.remove(file)
-            write_log(log_file, f"{msg}. Removed!!! \n")
-        else:
-            write_log(log_file, f"{msg}.\n")
-    except Exception as e:
-        write_log(log_file, f"Failed to upload {file} to {remote_path}. Error: {e}\n")
+    part_path = remote_path + ".part"
+    for attempt in range(1, attempts + 1):
+        try:
+            local_size = os.path.getsize(file)
+            _ensure_kermit_session()
+            smbclient.makedirs(remote_dir, exist_ok=True)
+            with open(file, "rb") as src, smbclient.open_file(part_path, mode="wb") as dst:
+                shutil.copyfileobj(src, dst, length=1024 * 1024)
+            remote_size = smbclient.stat(part_path).st_size
+            if remote_size != local_size:
+                raise IOError(f"size mismatch after copy: local {local_size}, remote {remote_size}")
+            smbclient.replace(part_path, remote_path)
+            msg = f"{file} uploaded successfully to {remote_path} ({local_size} bytes, verified)"
+            if remove:
+                os.remove(file)
+                write_log(log_file, f"{msg}. Removed!!! \n")
+            else:
+                write_log(log_file, f"{msg}.\n")
+            return True
+        except Exception as e:
+            write_log(log_file, f"Failed to upload {file} to {remote_path} (attempt {attempt}/{attempts}). Error: {e}\n")
+            if attempt < attempts:
+                _reset_kermit_session()
+                time.sleep(retry_wait_s * attempt)
+    return False
 
 def upload_file_smb(file, log_file, remote_subdir, remove=True):
     ''' Uploads to the Kermit SMB share in a background (non-blocking) thread, so a chunk
@@ -114,6 +143,8 @@ def upload_file_smb(file, log_file, remote_subdir, remove=True):
     join() the returned thread (with a timeout) instead of just sleeping an arbitrary amount,
     or the process can exit mid-upload and silently drop the file. '''
     upload_thread = threading.Thread(target=upload_file_smb_helper, args=(file, log_file, remote_subdir, remove), daemon=True)
+    # Note: upload_file_smb_helper retries up to 3x (with 10s/20s waits), so a caller joining
+    # at shutdown should allow several minutes, not seconds.
     upload_thread.start()
     return upload_thread
 

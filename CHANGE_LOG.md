@@ -61,3 +61,17 @@ Format:
 - Alignment works: 0 dropped frames; the run-2 edge log matches the CSC38 code with a 0.33 ms map residual; motion vs pEMG lag stays at ~+0.1 s over 5.4 h (the old f/30 method drifts +1 s/h).
 - Problems found (details and fixes in the review doc): edge/event logs are uploaded only on Ctrl+C, so run 1's are still on the Pi; the in-progress file is lost on a watchdog exit; the final file upload was cut off at 15 MiB on kermit; Events.nev recorded no TTL events (the code reached the EEG only via CSC38); the pin is left HIGH on a watchdog exit.
 - files touched: `J_tower_scripts/BUCKET_VIDEO_REVIEW_2026-12-15.md` (new), `CHANGE_LOG.md`
+
+## 2026-12-15 — Fix the Pi-side issues from the FR review
+- Run 1 ended at 13:24 because of a power dip, not a code bug. dmesg has `Undervoltage detected!` at 13:24:39; the ISP and codec then timed out and the watchdog restarted. `get_throttled` = 0x50000; there were two more dips later in the day. The Pi needs a proper 5.1 V/3 A supply.
+- The 14-30-18 file was cut off by an SMB error during upload (`STATUS_NETWORK_NAME_DELETED`), not by the 90 s join timeout. The full local copy was kept and has now been re-uploaded.
+- `auto_utils.upload_file_smb_helper`: uploads go to `<name>.part`, the remote size is checked, then the file is renamed to its final name. Up to 3 tries, each after reconnecting. Returns True/False.
+- `bucket_video.py`:
+  - video and frame CSV are flushed every ~1 s;
+  - copies of the events and edges files are uploaded at each 5-min rotation;
+  - at startup, files this animal left on disk are uploaded;
+  - the watchdog sets the sync pin LOW before exiting;
+  - the shutdown upload join timeout is now 300 s.
+- Tested with a throwaway animal: SIGKILL after 20 s (CSV flushed, 481 frames), relaunch (all 4 leftovers swept and verified), Ctrl+C (exit 0, all uploads verified). Test data was deleted from the Pi and Kermit. The rotation-time copy upload was not exercised (it needs a 5-min run).
+- Uploaded the files left on the Pi to kermit `bucket_videos/FR`: run 1's events/edges, the 13-23-32 chunk + CSV, and the full 14-30-18 h264.
+- files touched: `J_tower_scripts/bucket_video.py`, `J_tower_scripts/auto_utils.py`, `CHANGE_LOG.md`
